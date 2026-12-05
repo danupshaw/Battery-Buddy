@@ -37,7 +37,7 @@ def category(name, classes, domains):
         return "Leak sensors"
     if "smoke" in classes or "carbon_monoxide" in classes or any(x in name for x in ("smoke", "carbon mono", "fire detector")):
         return "Smoke / CO"
-    if "lock" in domains:
+    if "lock" in domains or "door lock" in name:
         return "Locks"
     if "alarm_control_panel" in domains or "security system" in name:
         return "Security"
@@ -45,12 +45,12 @@ def category(name, classes, domains):
         return "Motion"
     if classes.intersection({"door", "window", "opening"}):
         return "Contact sensors"
-    if classes.intersection({"temperature", "humidity"}) and not any(x in name for x in ("tablet", "iphone", "macbook")):
-        return "Climate"
     if any(x in name for x in ("remote", "button", "dimmer", "switch", "dial")):
         return "Remotes / buttons"
     if any(x in name for x in ("tablet", "iphone", "macbook", "laptop", "squire")):
         return "Rechargeable electronics"
+    if classes.intersection({"temperature", "humidity"}) or "climate sensor" in name:
+        return "Climate"
     return "Other"
 
 # Model-specific reference facts; unknown models remain unclassified.
