@@ -29,7 +29,7 @@ class BatteryBuddyCard extends HTMLElement {
     super();this.attachShadow({mode:"open"});
     this.group="category";this.sort="priority";this.filter="all";this.query="";this.edit=null;this.busy=false;
   }
-  setConfig(config){this.config=config;this.mode=config.mode||"overview";if(!["overview","manager","maintenance"].includes(this.mode))throw Error("Invalid Battery Buddy mode");this.render();}
+  setConfig(config){this.config=config;this.mode=config.mode||"overview";if(this.mode==="maintenance")this.filter="attention";if(!["overview","manager","maintenance"].includes(this.mode))throw Error("Invalid Battery Buddy mode");this.render();}
   set hass(value){this._hass=value;if(this.isConnected&&!this.data&&!this.loading&&!this.attempted)this.refresh();}
   connectedCallback(){this.attempted=false;this.refresh();this.timer=setInterval(()=>{if(!this.edit&&!this.busy&&!this.shadowRoot.activeElement)this.refresh();},60000);}
   disconnectedCallback(){clearInterval(this.timer);}
@@ -67,7 +67,7 @@ class BatteryBuddyCard extends HTMLElement {
     search.addEventListener("input",()=>{this.query=search.value;this.renderList();});
     c.append(field("Group by",select(GROUPS,this.group,v=>{this.group=v;this.renderList();})),
       field("Sort",select([["priority","Priority / needs attention"],["level","Lowest battery first"],["high","Highest battery first"],["name","Name A–Z"],["type","Device type"]],this.sort,v=>{this.sort=v;this.renderList();})),
-      field("Show",select([["all","All devices"],["attention","Needs attention"],["critical","Critical"],["stale","Stale / unavailable"],["invalid","Invalid readings"],["favorite","Favorites"],...(this.mode==="manager"?[["hidden","Hidden from overview"]]:[])],this.filter,v=>{this.filter=v;this.renderList();})),
+      field("Show",select([["all","All devices"],["attention","Needs attention"],["low","Low battery"],["critical","Critical"],["stale","Stale / unavailable"],["invalid","Invalid readings"],["favorite","Favorites"],...(this.mode==="manager"?[["hidden","Hidden from overview"]]:[])],this.filter,v=>{this.filter=v;this.renderList();})),
       field("Search",search));
     root.append(c);
   }
@@ -77,6 +77,7 @@ class BatteryBuddyCard extends HTMLElement {
     if(this.mode==="overview"&&d.hidden)return false;
     if(this.filter==="attention")return attention(d);
     if(this.filter==="critical")return d.status==="critical";
+    if(this.filter==="low")return d.status==="low";
     if(this.filter==="stale")return d.stale||d.offline||d.missing;
     if(this.filter==="invalid")return d.invalid;
     if(this.filter==="favorite")return d.favorite;
@@ -203,7 +204,7 @@ class BatteryBuddyCard extends HTMLElement {
     if(!this.data){card.append(el("p","muted","Connecting to Battery Buddy…"));return;}
     const rows=this.mode==="overview"?this.data.devices.filter(d=>!d.hidden):this.data.devices;
     const summary=el("div","summary");
-    const stats=[["Devices",rows.length,"all"],["Critical",rows.filter(d=>d.status==="critical").length,"critical"],["Low",rows.filter(d=>d.status==="low").length,"attention"],["Stale / missing",rows.filter(d=>d.stale||d.offline||d.missing).length,"stale"],["Invalid",rows.filter(d=>d.invalid).length,"invalid"]];
+    const stats=[["Devices",rows.length,"all"],["Critical",rows.filter(d=>d.status==="critical").length,"critical"],["Low",rows.filter(d=>d.status==="low").length,"low"],["Stale / missing",rows.filter(d=>d.stale||d.offline||d.missing).length,"stale"],["Invalid",rows.filter(d=>d.invalid).length,"invalid"]];
     for(const [label,num,filter] of stats){const b=button("",()=>{this.filter=filter;this.render();},"stat");b.append(el("strong","",num),el("span","",label));summary.append(b);}
     card.append(summary);
     if(this.mode==="manager")this.globalSettings(card);
