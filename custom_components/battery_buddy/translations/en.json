@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Battery Buddy",
+        "description": "Enable the local battery inventory and dashboard API."
+      }
+    },
+    "abort": {
+      "already_configured": "Battery Buddy is already configured."
+    }
+  }
+}
