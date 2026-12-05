@@ -1,0 +1,189 @@
+"""Battery Buddy local dashboard API."""
+from collections import defaultdict
+from datetime import datetime, timezone
+import asyncio
+import voluptuous as vol
+from homeassistant.components import websocket_api
+from homeassistant.helpers import area_registry, device_registry, entity_registry, floor_registry
+from homeassistant.helpers.storage import Store
+from .model import classify, category, BATTERY_LIBRARY, SAFETY
+
+DOMAIN = "battery_buddy"
+DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168}
+UNAVAILABLE = {"unknown", "unavailable"}
+
+def now():
+    return datetime.now(timezone.utc)
+
+def timestamp(state):
+    return getattr(state, "last_reported", state.last_updated)
+
+def discover(hass, data):
+    er = entity_registry.async_get(hass)
+    dr = device_registry.async_get(hass)
+    ar = area_registry.async_get(hass)
+    fr = floor_registry.async_get(hass)
+    siblings = defaultdict(list)
+    candidates = defaultdict(list)
+    for state in hass.states.async_all():
+        entry = er.async_get(state.entity_id)
+        key = entry.device_id if entry and entry.device_id else state.entity_id
+        siblings[key].append((state, entry))
+        if state.attributes.get("device_class") == "battery" and state.domain in ("sensor", "binary_sensor"):
+            candidates[key].append({"entity_id": state.entity_id, "state": state.state,
+                                    "kind": "level" if state.domain == "sensor" else "warning"})
+    # Include enabled registered battery entities whose state is absent (e.g. offline).
+    for entry in er.entities.values():
+        if entry.disabled_by or hass.states.get(entry.entity_id):
+            continue
+        if entry.domain not in ("sensor", "binary_sensor") or (entry.device_class or entry.original_device_class) != "battery":
+            continue
+        key = entry.device_id or entry.entity_id
+        candidates[key].append({"entity_id": entry.entity_id, "state": "unavailable",
+                                "kind": "level" if entry.domain == "sensor" else "warning"})
+    rows = []
+    for key, readings in candidates.items():
+        device = dr.async_get(key)
+        primary = next((r for r in readings if r["kind"] == "level"), readings[0])
+        entry = er.async_get(primary["entity_id"])
+        state = hass.states.get(primary["entity_id"])
+        name = (device.name_by_user or device.name) if device else None
+        name = name or (state.name if state else primary["entity_id"])
+        area_id = (entry.area_id if entry else None) or (device.area_id if device else None)
+        area = ar.async_get_area(area_id) if area_id else None
+        floor = fr.async_get_floor(area.floor_id) if area and area.floor_id else None
+        states = siblings[key]
+        classes = {s.attributes.get("device_class") for s, _ in states}
+        domains = {s.domain for s, _ in states}
+        guessed = category(name, classes, domains)
+        cfg = data["devices"].get(key, {})
+        kind = cfg.get("category") or guessed
+        low = cfg.get("low", data["defaults"]["low"])
+        critical = cfg.get("critical", data["defaults"]["critical"])
+        if critical > low:
+            critical = low
+        health = classify(readings, low, critical)
+        # Prefer operational entities to diagnostic battery entities. HA writes
+        # are a proxy for communication, not proof of physical radio contact.
+        operational = [s for s, e in states if s.attributes.get("device_class") != "battery"
+                       and (not e or not e.entity_category)
+                       and s.domain not in ("update", "button", "number", "select", "switch", "text")]
+        tracked = operational or [s for s, _ in states]
+        reports = [timestamp(s) for s in tracked if s.state not in UNAVAILABLE]
+        last = max(reports) if reports else None
+        age = (now() - last).total_seconds() / 3600 if last else None
+        stale_hours = cfg.get("stale_hours", data["defaults"]["stale_hours"])
+        stale = stale_hours > 0 and age is not None and age >= stale_hours
+        offline = not reports
+        model = (device.model_id or device.model or "") if device else ""
+        known = BATTERY_LIBRARY.get(model.upper(), ("", None))
+        history = data["replacements"].get(key, [])
+        intervals = []
+        for a, b in zip(history, history[1:]):
+            delta = (datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds() / 86400
+            if delta > 0:
+                intervals.append(delta)
+        replacement = history[-1] if history else None
+        days = (now() - datetime.fromisoformat(replacement)).total_seconds() / 86400 if replacement else None
+        rows.append({"id": key, "name": name, "entity_id": primary["entity_id"], "readings": readings,
+            "area": area.name if area else "Unassigned", "zone": cfg.get("zone") or (floor.name if floor else "No floor"),
+            "category": kind, "suggested_category": guessed, "manufacturer": device.manufacturer if device else None,
+            "model": model, "platform": entry.platform if entry else None, "hidden": cfg.get("hidden", False),
+            "favorite": cfg.get("favorite", False), "priority": cfg.get("priority", kind in SAFETY),
+            "battery_type": cfg.get("battery_type") or known[0], "quantity": cfg.get("quantity") or known[1],
+            "battery_source": "manual" if cfg.get("battery_type") else ("verified model" if known[0] else "unknown"),
+            "last_report": last.isoformat() if last else None, "report_age_hours": age,
+            "stale": stale, "offline": offline, "stale_hours": stale_hours,
+            "replacement": replacement, "replacement_history": history, "age_days": days,
+            "average_life_days": sum(intervals)/len(intervals) if intervals else None,
+            "completed_cycles": len(intervals), "settings": cfg, **health})
+    return rows
+
+DEVICE_PATCH = vol.Schema({
+    vol.Optional("hidden"): bool, vol.Optional("favorite"): bool, vol.Optional("priority"): bool,
+    vol.Optional("category"): vol.All(str, vol.Length(max=80)), vol.Optional("zone"): vol.All(str, vol.Length(max=80)),
+    vol.Optional("battery_type"): vol.All(str, vol.Length(max=80)), vol.Optional("quantity"): vol.Any(None, vol.All(int, vol.Range(min=1,max=100))),
+    vol.Optional("low"): vol.Any(None, vol.All(int, vol.Range(min=0,max=100))),
+    vol.Optional("critical"): vol.Any(None, vol.All(int, vol.Range(min=0,max=100))),
+    vol.Optional("stale_hours"): vol.Any(None, vol.All(int, vol.Range(min=0,max=8760))),
+})
+DEFAULT_PATCH = vol.Schema({
+    vol.Optional("low"): vol.All(int, vol.Range(min=0,max=100)),
+    vol.Optional("critical"): vol.All(int, vol.Range(min=0,max=100)),
+    vol.Optional("stale_hours"): vol.All(int, vol.Range(min=0,max=8760)),
+})
+
+async def async_setup(hass, config):
+    store = Store(hass, 1, DOMAIN)
+    saved = await store.async_load() or {}
+    data = {"defaults": {**DEFAULTS, **saved.get("defaults", {})},
+            "devices": saved.get("devices", {}), "replacements": saved.get("replacements", {})}
+    lock = asyncio.Lock()
+    hass.data[DOMAIN] = {"store": store, "data": data}
+
+    def allowed(connection, msg):
+        if not connection.user.is_admin:
+            connection.send_error(msg["id"], "unauthorized", "Battery Buddy requires a Home Assistant administrator.")
+            return False
+        return True
+
+    @websocket_api.websocket_command({vol.Required("type"): "battery_buddy/snapshot"})
+    @websocket_api.async_response
+    async def snapshot(hass, connection, msg):
+        if allowed(connection, msg):
+            async with lock:
+                connection.send_result(msg["id"], {"version": "0.1.0", "devices": discover(hass, data), "defaults": data["defaults"]})
+
+    @websocket_api.websocket_command({vol.Required("type"): "battery_buddy/save", vol.Optional("device"): str,
+        vol.Optional("patch", default={}): DEVICE_PATCH, vol.Optional("defaults", default={}): DEFAULT_PATCH,
+        vol.Optional("replace", default=False): bool, vol.Optional("undo_replace", default=False): bool})
+    @websocket_api.async_response
+    async def save(hass, connection, msg):
+        if not allowed(connection, msg):
+            return
+        async with lock:
+            from copy import deepcopy
+            updated = deepcopy(data)
+            key = msg.get("device")
+            if key and key not in {r["id"] for r in discover(hass, data)}:
+                connection.send_error(msg["id"], "not_found", "Device is no longer discovered.")
+                return
+            if msg["replace"] and msg["undo_replace"]:
+                connection.send_error(msg["id"], "invalid", "Choose one replacement action.")
+                return
+            if not key and (msg["patch"] or msg["replace"] or msg["undo_replace"]):
+                connection.send_error(msg["id"], "invalid", "Device required.")
+                return
+            updated["defaults"].update(msg["defaults"])
+            if key:
+                cfg = updated["devices"].setdefault(key, {})
+                for k, v in msg["patch"].items():
+                    if v is None or (isinstance(v, str) and not v.strip()):
+                        cfg.pop(k, None)
+                    else:
+                        cfg[k] = v.strip() if isinstance(v, str) else v
+                history = updated["replacements"].setdefault(key, [])
+                if msg["replace"]:
+                    if history and (now() - datetime.fromisoformat(history[-1])).total_seconds() < 60:
+                        connection.send_error(msg["id"], "duplicate", "Replacement already logged in the last minute.")
+                        return
+                    history.append(now().isoformat())
+                if msg["undo_replace"] and history:
+                    history.pop()
+            defaults = updated["defaults"]
+            if defaults["critical"] > defaults["low"] or any(
+                c.get("critical", defaults["critical"]) > c.get("low", defaults["low"])
+                for c in updated["devices"].values()):
+                connection.send_error(msg["id"], "invalid_threshold", "Critical threshold must not exceed low threshold, including device overrides.")
+                return
+            await store.async_save(updated)
+            data.clear()
+            data.update(updated)
+            connection.send_result(msg["id"], {"version": "0.1.0", "devices": discover(hass, data), "defaults": data["defaults"]})
+
+    websocket_api.async_register_command(hass, snapshot)
+    websocket_api.async_register_command(hass, save)
+    return True
+
+async def async_setup_entry(hass, entry):
+    return True
