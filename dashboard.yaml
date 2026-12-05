@@ -1,0 +1,44 @@
+title: Battery Buddy
+views:
+  - title: Overview
+    path: overview
+    icon: mdi:battery-charging
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:battery-buddy-card
+            mode: overview
+            grid_options:
+              columns: full
+              rows: auto
+  - title: Device Manager
+    path: manager
+    icon: mdi:tune-variant
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:battery-buddy-card
+            mode: manager
+            grid_options:
+              columns: full
+              rows: auto
+  - title: Maintenance
+    path: maintenance
+    icon: mdi:wrench
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:battery-buddy-card
+            mode: maintenance
+            grid_options:
+              columns: full
+              rows: auto
