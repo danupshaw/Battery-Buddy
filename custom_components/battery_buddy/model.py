@@ -53,6 +53,25 @@ def category(name, classes, domains):
         return "Rechargeable electronics"
     return "Other"
 
-# Confirmed manufacturer documentation; do not guess unknown models.
-BATTERY_LIBRARY = {"SNZB-02D": ("CR2450", 1)}
+# Model-specific reference facts; unknown models remain unclassified.
+# See BATTERY_TYPES.md for sources and caveats.
+BATTERY_LIBRARY = {
+    "SNZB-02D": ("CR2450", 1),
+    "SNZB-03": ("CR2450", 1),
+    "SNZB-04": ("CR2032", 1),
+    "SNZB-01P": ("CR2477", 1),
+    "SNZB-02LD": ("CR2477", 1),
+    "SJCGQ11LM": ("CR2032", 1),
+    "E1524/E1810": ("CR2032", 1),
+    "E1524": ("CR2032", 1),
+    "E1810": ("CR2032", 1),
+    "E1812": ("CR2032", 1),
+    "E1743": ("CR2032", 1),
+    "324131092621": ("CR2450", 1),
+    "RWL020": ("CR2450", 1),
+    "IM6001-BTP01": ("CR2450", 1),
+    "IM6001-MTP01": ("CR2", 1),
+    "IM6001-WLP01": ("CR2", 1),
+    "EBRSE4": ("CR2032", 1),
+}
 SAFETY = {"Leak sensors", "Smoke / CO", "Locks", "Security"}
