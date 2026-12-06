@@ -3,6 +3,9 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 source_dir="$PWD"
+echo "The terminal installer was retired in v0.2.0. See README.md for Marketplace setup."
+exit 1
+
 config=""
 for candidate in /config /homeassistant; do
   if [[ -f "$candidate/configuration.yaml" ]]; then config="$candidate"; break; fi
