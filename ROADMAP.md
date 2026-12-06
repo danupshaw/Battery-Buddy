@@ -8,6 +8,12 @@
 - Invalid readings, missing battery values, stale HA reports and unavailable devices flagged.
 - Responsive dashboard; read-only device inspection and admin-only local configuration API.
 
+## 0.2.0 — Marketplace packaging preview
+- Bundle frontend within integration; auto-register a responsive sidebar panel at setup.
+- Native Marketplace install/update; no shell commands or manual dashboard resources.
+- Preserve server-side history through updates; versioned frontend URL and panel cleanup on unload.
+- Public distribution approval, release tagging and end-to-end install/update testing remain pending.
+
 ## 1.0.0 — Validated production baseline
 - Complete TESTING.md on the target installation; correct edge cases and model classification.
 - Expand verified battery-type library for installed device models and optionally integrate Battery Notes.
