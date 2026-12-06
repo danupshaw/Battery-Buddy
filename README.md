@@ -2,56 +2,111 @@
 
 <img src="assets/icon.png" alt="Battery Buddy fox mascot" width="128" />
 
-[Outline icon](assets/icon-outline.webp) · [Retro icon](assets/icon-retro.webp)
+**Your battery monitoring and maintenance center for Home Assistant.**
 
-A local Home Assistant battery control center. **0.3.3 Marketplace preview — clearer headings, collapsible editors, Favorites shortcut and User Guide.**
+Battery Buddy brings your battery-powered devices together in one place. See which batteries need attention, find the right replacement cells, and keep track of the devices that matter to you — without maintaining lists of entities or editing dashboard YAML.
 
-## Five views
+**Current version: 0.3.3 · Marketplace preview**
 
-- **Overview:** Switch between device/sensor type, room/area, floor/zone, physical battery type, integration or a flat list right on the main view. Original normal view by default; prominent Normal view and Compact view buttons above the summary counters. Active counters have the same selected accent as the main tabs. Search, sort, filter, prioritize safety devices and enter maintenance mode with Needs attention.
-- **Device Manager:** All monitored devices, including those hidden on Overview. Persist visibility, favorites, priority, category/zone overrides, physical battery type/quantity, thresholds and report-age overrides. Global defaults: critical ≤10%, low ≤25%, stale report ≥168 hours (configurable; 0 disables age checks).
-- **Maintenance:** Expandable catalog of monitored devices by physical battery type (including hidden/healthy devices and unknown types), per-type replacement counts and direct editing; replacement recording, undo, elapsed time since replacement and average completed replacement intervals. No purchase list or stock tracking.
+<!-- ha-marketplace:exclude-start -->
+[Open Battery Buddy in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
+<!-- ha-marketplace:exclude-end -->
 
-- **Device Selection:** All discovered devices selected by default. Choose shown on Overview, hidden but monitored, or not monitored for every discovered device. Search and group by device type, room, floor/zone or name; use bulk actions or individual controls. Saved changes move devices into their corresponding sections. The dropdowns use green for shown, amber for hidden and red for excluded; colors follow the current selection before saving. Excluded devices are omitted from all active views and replacement counts; history is retained and new devices default to selected. This never disables a Home Assistant entity or its automations. Priority-device exclusions require confirmation.
+## What can Battery Buddy do?
 
-Replacement totals include monitored devices at or below the configured low/critical thresholds or with a binary low-battery warning, counting known cells and separately identifying unknown quantities. Invalid or missing readings alone do not imply replacement. Hidden-from-Overview devices remain monitored unless explicitly deselected.
+- **Discover batteries automatically.** Newly discovered battery-powered devices are included by default.
+- **See what needs attention.** Identify low, critical, missing, stale or invalid battery readings.
+- **Make the dashboard your own.** Choose Normal or Compact view, group by room or device type, search, sort and filter.
+- **Know which batteries you need.** Browse a catalog of physical battery types, cell quantities and devices due for replacement.
+- **Keep important devices visible.** Mark favorites and prioritize important devices such as locks and leak detectors.
+- **Reduce clutter.** Hide devices from Overview or exclude them from monitoring without changing Home Assistant itself.
+- **Track battery life.** Record replacements and review completed replacement intervals.
+- **Find help in the app.** The built-in User Guide explains each view, setting and status label.
 
-- **User Guide:** Built-in, structured reference covering each view, favorites, status labels, replacement totals, settings and updates.
+Designed for desktop, tablet and mobile, with support for Home Assistant's light and dark themes.
 
-Favorites stay in their groups; use the Favorites summary button or Show filter to isolate them. Device and catalog editors toggle open and closed with a chevron. Group titles use the Home Assistant theme accent for readability.
+## Explore the five views
+
+| View | What it is for |
+| --- | --- |
+| **Overview** | Your everyday battery dashboard. Switch between Normal and Compact views, group devices and use summary buttons to filter. |
+| **Device Manager** | Configure battery types, quantities, favorites, priority, thresholds, categories and zones. |
+| **Maintenance** | Expand battery-type groups, see replacement quantities, edit catalog entries and record replacement history. |
+| **Device Selection** | Decide which discovered devices are shown, hidden or excluded. Search and group the list, then save your selections. |
+| **User Guide** | A quick, structured reference for all of Battery Buddy's features. |
+
+## Getting started
+
+### Install
+
+1. Open **Marketplace** in Home Assistant.
+2. Add the Battery Buddy repository as an integration using its repository URL or the Marketplace link above.
+3. Select **Install** and restart Home Assistant Core if prompted.
+4. Open **Settings → Devices & services → Add integration**, select **Battery Buddy** and finish setup.
+5. Open **Battery Buddy** in the Home Assistant sidebar.
+
+Repository: `https://github.com/danupshaw/Battery-Buddy`
+
+No terminal commands, additional custom cards, external account, resource registration or manual dashboard configuration are required. Your existing dashboards are not modified.
+
+### Update
+
+Open Battery Buddy in Marketplace and select **Update**. Refresh repository information if the new version is not listed, and restart Home Assistant Core if requested.
+
+Your saved preferences and replacement history are stored separately from the installed integration files and are retained during updates.
+
+## Make Battery Buddy work for your home
+
+### Understand your battery readings
+
+| Label | Meaning |
+| --- | --- |
+| Critical | At or below 10% by default, or an active binary low-battery warning. |
+| Low | Above critical but at or below 25% by default. |
+| Normal | Valid reading above the low threshold, without an overriding battery status. |
+| Priority | An important device; independent of battery health. |
+| No warning | Binary low-battery warning is off; this does not mean 100%. |
+| Invalid | Malformed or out-of-range battery value. |
+| Stale / missing | A reporting or availability issue that may need investigation. |
+
+Thresholds can be changed globally or per device. Stale-report detection defaults to 168 hours; set it to zero to disable that age check.
+
+### Choose what to monitor
+
+| Selection | Overview | Device Manager and Maintenance |
+| --- | --- | --- |
+| 🟢 Monitored — shown | Included | Included |
+| 🟠 Monitored — hidden | Hidden | Included |
+| 🔴 Not monitored | Excluded | Excluded |
+
+Open Device Selection, choose a status, then save. Devices move into their saved sections. Exclusion does not disable devices or delete their history. Newly discovered devices are included by default.
+
+### Find replacement batteries
+
+Open Maintenance and expand a battery type to see its devices, cell quantities and replacement counts. Select a device name to edit its catalog details. Unknown battery types stay unknown until confirmed.
+
+Replacement totals include monitored low and critical devices, including those hidden from Overview. Unknown quantities are identified separately; an invalid or missing reading alone does not imply replacement. Recharge rechargeable electronics as appropriate.
 
 ## How it works
 
-The local custom integration discovers sensor and binary_sensor entities whose device class is battery, and enabled registry battery entities that lack a state. It groups by HA device ID (or entity ID if unregistered), keeps binary low-battery warnings, and flags missing/invalid readings. It uses HA areas and floors for geographic grouping; a device zone override can represent a custom household zone. It never edits the device registry, disables entities, or operates physical devices. Category assignments are heuristic, with manual overrides.
+Battery Buddy is a local custom integration and sidebar panel. It discovers Home Assistant battery-class sensors and binary sensors, including enabled registered battery entities that lack a state, groups them by device registry ID where available, and uses Home Assistant areas and floors for grouping. Device categories are inferred and can be overridden. Duplicate physical devices with separate registry IDs are not automatically merged.
 
-Settings and replacement history are saved by HA's Store API on the server. The dashboard refreshes automatically every 60 seconds when idle. New devices appear without updating YAML. Removed devices disappear; historical settings are retained in case the same registry ID returns. Re-pairing can generate a new ID and require remapping. Duplicate registry devices representing the same physical device are not automatically merged.
+Settings and replacement history are stored locally using Home Assistant's Store API. The panel refreshes about every minute while idle. Re-pairing a device may give it a new registry ID and require remapping.
 
-The battery library contains model-specific reference facts; see [BATTERY_TYPES.md](BATTERY_TYPES.md). Unknown models need manual confirmation. A reading of 180% is invalid, not healthy; a binary warning OFF is not a measured 100%. Low-battery warning ON is critical. Staleness uses available operational HA entity report timestamps where possible; it is advisory, not proof of radio communication or battery failure. Startup/restored states and sleepy devices can mask or mimic a stale report. No notifications are sent by this preview. Replacement longevity is calculated from manually recorded replacement intervals, not a discharge prediction.
+The battery-type library uses model-specific references documented in [BATTERY_TYPES.md](BATTERY_TYPES.md). Stale readings use HA state/report timestamps as a diagnostic clue, not proof of radio communication or battery failure. Battery longevity in this version uses manually recorded replacement intervals; automatic detection is not yet implemented. No automated notifications or device-control commands are sent.
 
-## Install and update through Marketplace
+The current preview requires an administrator account. It is a custom sidebar panel rather than a Lovelace dashboard.
 
-The integration and its entire frontend are packaged together. After installation and one-time integration setup, Battery Buddy automatically registers its own sidebar panel at /battery-buddy. No terminal, resource registration, or dashboard YAML is needed.
+## Project resources
 
-<!-- ha-marketplace:exclude-start -->
-[Open Battery Buddy in Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
+- [User acceptance and testing checklist](TESTING.md)
+- [Development roadmap](ROADMAP.md)
+- [Battery model references](BATTERY_TYPES.md)
+- [Report a problem or suggest a feature](https://github.com/danupshaw/Battery-Buddy/issues)
+- Alternate artwork: [Outline fox](assets/icon-outline.webp) · [Retro fox](assets/icon-retro.webp)
 
-The native Marketplace requires a public GitHub repository. This repository is public and v0.2.0 has been installed successfully; the v0.3.3 changes await live validation. No public catalog submission is needed to add a public custom repository by link.
-<!-- ha-marketplace:exclude-end -->
+## Uninstall
 
-1. Open Settings > Marketplace, add Battery Buddy as a custom Integration repository if prompted, and select Install.
-2. Select Set up (or Settings > Devices & services > Add integration > Battery Buddy) once.
-3. Open Battery Buddy in the sidebar.
+Remove the Battery Buddy integration from Devices & services, then uninstall the package in Marketplace and follow any restart prompt. The sidebar panel is removed and stored battery history is deliberately retained. The old terminal installer and dashboard YAML are historical development files, not part of the current installation workflow.
 
-For updates, use the Marketplace Update button and complete the Home Assistant restart if requested. The integration serves a versioned bundled JavaScript module and registers the panel on startup; both are installed by the same package. The three fox icons are bundled in the integration. The original full-color fox is the official local HA brand icon and panel header; the two alternate icons are retained as assets. The native sidebar glyph remains the standard battery icon. Stored preferences and replacement history are outside the integration directory and survive updates.
-
-Existing Climate and Batteries dashboards are not edited. This is a custom sidebar panel, not a Lovelace dashboard editable through the dashboard editor. The interface requires a Home Assistant administrator; non-admin viewers are not supported yet. No external API or other custom card is needed.
-
-## Legacy installation and rollback
-
-The old shell installer, dashboard.yaml and www card are retained for historical 0.1.0 development only; they are not part of the Marketplace installation. Do not run the old installer on 0.2.0. Existing manually installed previews should be backed up and reviewed before migrating; any old test dashboard and resource may need manual removal. The new panel uses its own path and element names and does not modify them.
-
-To remove the Marketplace installation, remove the Battery Buddy integration in Devices & services, then uninstall the package in Marketplace. Follow its restart prompt. The integration removes its sidebar panel on unload and deliberately retains its stored battery history.
-
-## Validation
-
-Run the synthetic classification tests and syntax checks listed in TESTING.md. Full HA and responsive-device acceptance testing is required before 1.0.0. See [ROADMAP.md](ROADMAP.md).
+Battery Buddy is currently in preview. See the testing checklist for remaining validation before 1.0.0.
