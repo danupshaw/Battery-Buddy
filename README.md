@@ -16,7 +16,11 @@ Settings and replacement history are saved by HA's Store API on the server. The 
 
 The battery library contains model-specific reference facts; see [BATTERY_TYPES.md](BATTERY_TYPES.md). Unknown models need manual confirmation. A reading of 180% is invalid, not healthy; a binary warning OFF is not a measured 100%. Low-battery warning ON is critical. Staleness uses available operational HA entity report timestamps where possible; it is advisory, not proof of radio communication or battery failure. Startup/restored states and sleepy devices can mask or mimic a stale report. No notifications are sent by this preview. Replacement longevity is calculated from manually recorded replacement intervals, not a discharge prediction.
 
-## Manual test installation
+## Guided installation and updates (recommended)
+
+Use the [single-command installer](INSTALL.md) in the Home Assistant Advanced SSH & Web Terminal app. It downloads or updates the private Git repository, installs both code components, validates HA configuration, restarts Core when needed, and provisions the integration, versioned dashboard resource and separate test dashboard through the local HA API. One-time GitHub read-only authentication is required. This is a user-triggered preview installer, not a scheduled automatic updater.
+
+## Manual test installation (fallback)
 
 1. Create a Home Assistant backup. Download this repository as a ZIP (private repo requires GitHub login), then extract it.
 2. Copy the entire custom_components/battery_buddy folder into /config/custom_components/battery_buddy/ on Home Assistant. Preserve the translations subfolder and all Python/JSON files.
@@ -30,7 +34,7 @@ The API requires a Home Assistant administrator for reading and writing. Non-adm
 
 ## Updating / rollback
 
-Back up before replacing files. Update the integration and JS together; restart HA and bump the module URL query version to avoid stale frontend cache. Do not edit HA's .storage files. To roll back, remove the test dashboard, delete only its resource, remove the integration via Settings → Devices & services, remove its custom_components folder and JS file, then restart. Keep the backup if replacement history is needed. This preview has not been installed automatically.
+Back up before replacing files. Update the integration and JS together; restart HA and bump the module URL query version to avoid stale frontend cache. Do not edit HA's .storage files. To roll back, remove the test dashboard, delete only its resource, remove the integration via Settings → Devices & services, remove its custom_components folder and JS file, then restart. Keep the backup if replacement history is needed. The guided installer is committed but has not yet been run on the target Home Assistant instance.
 
 ## Validation
 
