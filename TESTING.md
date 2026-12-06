@@ -6,7 +6,7 @@ Run locally from repository root:
     python -m compileall -q custom_components/battery_buddy
     node --check custom_components/battery_buddy/frontend/battery-buddy.js
 
-These checks do not exercise Home Assistant APIs. Before calling this v1.0.0:
+These checks do not exercise Home Assistant APIs. Ongoing acceptance checks for the 1.x release series:
 
 - [ ] Create a backup, add the public custom repository in Marketplace, install and complete the config flow; keep Climate and Batteries unchanged.
 - [ ] Confirm the sidebar panel opens without manually registering a resource or pasting YAML.
@@ -84,3 +84,9 @@ Do not deliberately disable safety-critical devices for testing.
 - [ ] Verify a false estimate can be dismissed by its exact event date; old manual records and other device history remain intact.
 - [ ] Verify unload/reload stops/restarts the scan without duplicate timers. Check HA logs for errors.
 - [ ] Verify guide, README, versioned assets and all previous Overview/selection features.
+
+## v1.0.0 promotion checks
+
+- [ ] Update from 0.4.0 through Marketplace and restart Core; verify integration, frontend footer and versioned assets show 1.0.0.
+- [ ] Verify all settings, catalog assignments, exclusions, favorites and replacement history remain intact.
+- [ ] Continue live replacement-detector and cross-device acceptance checks from earlier sections. Promotion to 1.0.0 does not certify unfinished tests.

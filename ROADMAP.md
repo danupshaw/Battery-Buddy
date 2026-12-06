@@ -37,16 +37,37 @@
 - Remove manual logging buttons; retain legacy history and support dismissing a mistaken estimate.
 - Unit-tested detector; live integration and device reporting validation pending.
 
-## 1.0.0 — Validated production baseline
-- Complete TESTING.md on the target installation; correct edge cases and model classification.
-- Expand verified battery-type library for installed device models and optionally integrate Battery Notes.
-- Test startup/restart behavior, reporting cadence by device type, and safe storage migration.
-- Finalize installation and upgrade instructions.
+## 1.0.0 — First major release
+- Promote the polished 0.4.0 feature set as the major-release baseline, without changing application behavior or stored data.
+- Continue real-world validation of automatic replacement estimates, restart behavior, reporting cadence and device classifications using TESTING.md.
+- Marketplace custom-repository installation and updates are supported; official catalog submission is optional and remains future work.
 
-## Later enhancements
-- Device-specific heartbeat/availability evidence and integration-specific stale thresholds.
-- Historical battery discharge trends and conservative remaining-life estimates where sufficient data exist.
-- Optional actionable low battery / unresponsive device notifications that remain independent of dashboard visibility.
-- HACS/Marketplace packaging and read-only viewer permission model.
+## 1.1.0 — Improved battery intelligence
+- Expand verified automatic battery-type identification.
+- Improve unresponsive device detection using device-specific heartbeat/availability evidence and integration-specific reporting intervals.
+- Investigate optional Battery Notes integration.
+- Persist replacement detection baselines across restarts, with safeguards against restored-state false positives.
+
+## 1.2.0 — Battery analytics
+- Persistent battery discharge histories and graphs, independent of Home Assistant recorder retention.
+- Conservative remaining-life estimates where sufficient data exist.
+- Abnormally fast battery drain detection.
+- Compare observed longevity across similar devices.
+
+## 1.3.0 — Intelligent notifications
+- Optional critical battery and unresponsive-device notifications, independent of Overview visibility.
+- Periodic maintenance summaries.
+- Configurable notification frequency, with different rules for priority devices.
+
+## 1.4.0 — Accessibility and customization
+- Non-administrator viewing permissions, respecting Home Assistant access controls.
+- Persistent dashboard display preferences.
+- Optional default filters and grouping preferences.
+
+## Ongoing quality and distribution
+- Complete remaining live acceptance checks, improve performance, and maintain documentation and the in-app guide.
+- Consider official Marketplace catalog submission when desired; custom repository distribution remains supported.
+
+Future milestones are planned, not implemented, and their version assignments may change.
 
 Explicitly out of scope: replacement shopping list, spare battery inventory, automatic changes to physical devices, modifying existing dashboards without approval.

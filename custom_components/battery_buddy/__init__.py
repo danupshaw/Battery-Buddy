@@ -15,7 +15,7 @@ from .model import classify, category, percentage, BATTERY_LIBRARY, SAFETY
 from .replacement import eligible, observe
 
 DOMAIN = "battery_buddy"
-VERSION = "0.4.0"
+VERSION = "1.0.0"
 PANEL_PATH = "battery-buddy"
 STATIC_URL = f"/battery_buddy_static/{VERSION}/battery-buddy.js"
 DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168}

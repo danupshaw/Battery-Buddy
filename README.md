@@ -6,7 +6,7 @@
 
 Battery Buddy brings your battery-powered devices together in one place. See which batteries need attention, find the right replacement cells, and keep track of the devices that matter to you — without maintaining lists of entities or editing dashboard YAML.
 
-**Current version: 0.4.0 · Marketplace preview**
+**Current version: 1.0.0 · First major release**
 
 <!-- ha-marketplace:exclude-start -->
 [Open Battery Buddy in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
@@ -95,7 +95,7 @@ Settings and replacement history are stored locally using Home Assistant's Store
 
 The battery-type library uses model-specific references documented in [BATTERY_TYPES.md](BATTERY_TYPES.md). Stale readings use HA state/report timestamps as a diagnostic clue, not proof of radio communication or battery failure. Battery longevity uses intervals between estimated replacements and any older manual records. See the automatic detection rules below. No automated notifications or device-control commands are sent.
 
-The current preview requires an administrator account. It is a custom sidebar panel rather than a Lovelace dashboard.
+The current release requires an administrator account. It is a custom sidebar panel rather than a Lovelace dashboard.
 
 ## Automatic replacement detection
 
@@ -121,4 +121,4 @@ The detected date is an estimate, not proof of a physical replacement. If an est
 
 Remove the Battery Buddy integration from Devices & services, then uninstall the package in Marketplace and follow any restart prompt. The sidebar panel is removed and stored battery history is deliberately retained. The old terminal installer and dashboard YAML are historical development files, not part of the current installation workflow.
 
-Battery Buddy is currently in preview. See the testing checklist for remaining validation before 1.0.0.
+Version 1.0.0 promotes the polished 0.4.0 feature set without changing its behavior. Long-term real-world validation of automatic replacement detection and the remaining acceptance checks are ongoing. See [TESTING.md](TESTING.md) for the checklist and [ROADMAP.md](ROADMAP.md) for planned improvements.

@@ -1,5 +1,5 @@
-/* Battery Buddy 0.4.0 — local Home Assistant sidebar panel */
-const VERSION = "0.4.0";
+/* Battery Buddy 1.0.0 — local Home Assistant sidebar panel */
+const VERSION = "1.0.0";
 const GROUPS = [["category","Device / sensor type"],["area","Room / area"],["zone","Floor / zone"],["battery_type","Battery type"],["platform","Integration"],["none","All devices"]];
 const CATEGORIES = ["Climate","Motion","Contact sensors","Leak sensors","Locks","Smoke / CO","Security","Remotes / buttons","Rechargeable electronics","Other"];
 const order = {critical:0,low:1,invalid:2,unavailable:3,unknown:4,normal:5,"no warning":6};
