@@ -1,9 +1,11 @@
-/* Battery Buddy 0.2.1 — local Home Assistant sidebar panel */
-const VERSION = "0.2.1";
+/* Battery Buddy 0.3.0 — local Home Assistant sidebar panel */
+const VERSION = "0.3.0";
 const GROUPS = [["category","Device / sensor type"],["area","Room / area"],["zone","Floor / zone"],["battery_type","Battery type"],["platform","Integration"],["none","All devices"]];
 const CATEGORIES = ["Climate","Motion","Contact sensors","Leak sensors","Locks","Smoke / CO","Security","Remotes / buttons","Rechargeable electronics","Other"];
 const order = {critical:0,low:1,invalid:2,unavailable:3,unknown:4,normal:5,"no warning":6};
 const needs = d => d.priority && (d.status==="critical" || d.status==="low" || d.offline || d.stale || d.invalid || d.missing);
+const monitored = d => d.monitored !== false;
+const replacementDue = d => monitored(d) && (d.status==="critical" || d.status==="low");
 const attention = d => !["normal","no warning"].includes(d.status) || d.stale || d.offline || d.invalid || d.missing;
 function el(tag, cls, text) {
   const node = document.createElement(tag);
@@ -41,6 +43,12 @@ function batteryIcon(d){
 function batteryReading(d){
   const value=el("span","reading");value.append(batteryIcon(d),el("strong","level",stateText(d)));return value;
 }
+function replacementSummary(devices){
+  const due=devices.filter(replacementDue);
+  const cells=due.reduce((sum,d)=>sum+(Number.isInteger(d.quantity)&&d.quantity>0?d.quantity:0),0);
+  const uncertain=due.filter(d=>!Number.isInteger(d.quantity)||d.quantity<1).length;
+  return {devices:due.length,cells,uncertain};
+}
 function batteryDescription(d){
   if(!d.battery_type)return "Battery type unknown";
   return d.quantity?d.quantity+" × "+d.battery_type:d.battery_type+" · quantity unknown";
@@ -48,16 +56,17 @@ function batteryDescription(d){
 class BatteryBuddyCard extends HTMLElement {
   constructor(){
     super();this.attachShadow({mode:"open"});
-    this.group="category";this.sort="priority";this.filter="all";this.query="";this.edit=null;this.busy=false;this.display="compact";this.catalogOpen=new Set();
+    this.group="category";this.sort="priority";this.filter="all";this.query="";this.edit=null;this.busy=false;this.display="normal";this.catalogOpen=new Set();this.catalogEdit=null;this.selectionDraft=new Map();this.selectionQuery="";this.selectionFilter="all";
   }
-  setConfig(config){this.config=config;this.mode=config.mode||"overview";if(this.mode==="maintenance")this.filter="attention";if(!["overview","manager","maintenance"].includes(this.mode))throw Error("Invalid Battery Buddy mode");this.render();}
+  setConfig(config){this.config=config;this.mode=config.mode||"overview";if(this.mode==="maintenance")this.filter="attention";if(!["overview","manager","maintenance","selection"].includes(this.mode))throw Error("Invalid Battery Buddy mode");this.render();}
   set hass(value){this._hass=value;if(this.isConnected&&!this.data&&!this.loading&&!this.attempted)this.refresh();}
-  connectedCallback(){this.attempted=false;this.refresh();this.timer=setInterval(()=>{if(!this.edit&&!this.busy&&!this.shadowRoot.activeElement)this.refresh();},60000);}
+  connectedCallback(){this.attempted=false;this.refresh();this.timer=setInterval(()=>{if(!this.edit&&!this.catalogEdit&&!this.selectionDraft.size&&!this.busy&&!this.shadowRoot.activeElement)this.refresh();},60000);}
   disconnectedCallback(){clearInterval(this.timer);this.layoutObserver?.disconnect();}
   getCardSize(){return 8;}
   getGridOptions(){return {columns:"full",rows:"auto",min_columns:6};}
   async refresh(){
     if(!this._hass||this.loading||this.busy)return;
+    if(this.edit||this.catalogEdit||this.selectionDraft.size)return;
     this.loading=true;this.attempted=true;
     try{this.data=await this._hass.callWS({type:"battery_buddy/snapshot"});this.error="";}
     catch(e){this.error=e.message||String(e);}
@@ -66,9 +75,60 @@ class BatteryBuddyCard extends HTMLElement {
   async save(payload){
     if(this.busy)return;
     this.busy=true;
-    try{this.data=await this._hass.callWS({type:"battery_buddy/save",...payload});this.error="";this.edit=null;}
+    try{this.data=await this._hass.callWS({type:"battery_buddy/save",...payload});this.error="";this.edit=null;this.catalogEdit=null;}
     catch(e){this.error=e.message||String(e);}
     finally{this.busy=false;this.render();}
+  }
+  async saveSelection(){
+    if(this.busy||this.loading||!this.selectionDraft.size)return;
+    const changes=Object.fromEntries(this.selectionDraft);
+    const priorityExcluded=this.data.devices.filter(d=>d.priority&&changes[d.id]===false&&monitored(d));
+    if(priorityExcluded.length&&!window.confirm("Exclude "+priorityExcluded.length+" priority device(s) from Battery Buddy monitoring? You can restore them later."))return;
+    this.busy=true;this.render();
+    try{
+      this.data=await this._hass.callWS({type:"battery_buddy/selection",changes});
+      this.selectionDraft.clear();this.error="";
+    }catch(e){this.error=e.message||String(e);}
+    finally{this.busy=false;this.render();}
+  }
+  selectionValue(d){return this.selectionDraft.has(d.id)?this.selectionDraft.get(d.id):monitored(d);}
+  setSelected(d,value){
+    if(this.busy)return;
+    if(value===monitored(d))this.selectionDraft.delete(d.id);else this.selectionDraft.set(d.id,value);
+  }
+  selectionRows(){
+    const q=this.selectionQuery.trim().toLowerCase();
+    return this.data.devices.filter(d=>{
+      if(this.selectionFilter==="included"&&!this.selectionValue(d))return false;
+      if(this.selectionFilter==="excluded"&&this.selectionValue(d))return false;
+      return !q||[d.name,d.area,d.category,d.model,d.entity_id,...(d.readings||[]).map(r=>r.entity_id)].some(v=>String(v||"").toLowerCase().includes(q));
+    }).sort((a,b)=>a.name.localeCompare(b.name));
+  }
+  renderSelectionRows(){
+    const list=this.shadowRoot.querySelector(".selection-list");if(!list)return;
+    list.replaceChildren();
+    const rows=this.selectionRows();
+    for(const d of rows){
+      const row=el("label","selection-row");
+      const cb=input("","checkbox");cb.checked=this.selectionValue(d);cb.disabled=this.busy;
+      cb.addEventListener("change",()=>{this.setSelected(d,cb.checked);this.renderSelectionRows();});
+      const details=el("div","identity");
+      details.append(el("strong","",d.name),el("div","muted",[d.area,d.category,d.model,d.priority?"Priority":"",d.hidden?"Hidden on Overview":""].filter(Boolean).join(" · ")),el("div","muted",[(d.entity_id||""),...(d.readings||[]).map(r=>r.entity_id).filter(id=>id!==d.entity_id)].filter(Boolean).join(" · ")));
+      row.append(cb,details);list.append(row);
+    }
+    if(!rows.length)list.append(el("p","muted","No matching devices."));
+    const count=this.shadowRoot.querySelector(".selection-count"),save=this.shadowRoot.querySelector(".selection-save");
+    if(count)count.textContent=this.data.devices.filter(d=>this.selectionValue(d)).length+" of "+this.data.devices.length+" devices selected · "+this.selectionDraft.size+" unsaved changes";
+    if(save)save.disabled=this.busy||!this.selectionDraft.size;
+  }
+  selectionPanel(root){
+    root.append(el("p","muted","All discovered devices are monitored by default, including new devices. Uncheck duplicates or devices you don't want tracked. Exclusion only affects Battery Buddy, not Home Assistant entities, automations or physical devices. Saved history is retained."));
+    const tools=el("div","controls"),search=input(this.selectionQuery,"search");search.placeholder="Search names, rooms or entity IDs";search.addEventListener("input",()=>{this.selectionQuery=search.value;this.renderSelectionRows();});
+    tools.append(field("Search",search),field("Show",select([["all","All discovered"],["included","Selected"],["excluded","Deselected"]],this.selectionFilter,v=>{this.selectionFilter=v;this.renderSelectionRows();})));
+    const actions=el("div","actions");
+    const bulk=value=>{for(const d of this.selectionRows())this.setSelected(d,value);this.renderSelectionRows();};
+    actions.append(button("Select shown",()=>bulk(true)),button("Deselect shown",()=>bulk(false)),button("Discard changes",()=>{if(this.busy)return;this.selectionDraft.clear();this.renderSelectionRows();}),button("Save selection",()=>this.saveSelection(),"selection-save"));
+    root.append(tools,el("p","selection-count"),actions,el("div","selection-list"));this.renderSelectionRows();
   }
   more(d){this.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:d.entity_id},bubbles:true,composed:true}));}
   sortRows(rows){
@@ -90,10 +150,11 @@ class BatteryBuddyCard extends HTMLElement {
       field("Sort",select([["priority","Priority / needs attention"],["level","Lowest battery first"],["high","Highest battery first"],["name","Name A–Z"],["type","Device type"]],this.sort,v=>{this.sort=v;this.renderList();})),
       field("Show",select([["all","All devices"],["attention","Needs attention"],["low","Low battery"],["critical","Critical"],["stale","Stale / unavailable"],["invalid","Invalid readings"],["favorite","Favorites"],...(this.mode==="manager"?[["hidden","Hidden from overview"]]:[])],this.filter,v=>{this.filter=v;this.renderList();})),
       field("Search",search));
-    if(this.mode==="overview")c.append(field("Display",select([["compact","Compact battery list"],["detailed","Detailed cards"]],this.display,v=>{this.display=v;this.renderList();})));
+    if(this.mode==="overview")c.append(field("Display",select([["normal","Normal view"],["compact","Compact view"]],this.display,v=>{this.display=v;this.renderList();})));
     root.append(c);
   }
   selected(d){
+    if(!monitored(d))return false;
     const q=this.query.toLowerCase();
     if(q&&![d.name,d.category,d.area,d.zone,d.model,d.battery_type,d.platform].some(v=>String(v||"").toLowerCase().includes(q)))return false;
     if(this.mode==="overview"&&d.hidden)return false;
@@ -155,16 +216,21 @@ class BatteryBuddyCard extends HTMLElement {
     const n=button((d.favorite?"★ ":"")+d.name,()=>this.more(d),"name");
     left.append(n);
     if(!compact)left.append(el("div","muted",[d.area,d.category,batteryDescription(d)].join(" · ")));
-    head.append(left,batteryReading(d));item.append(head);
+    head.append(left,compact?batteryReading(d):el("strong","level",stateText(d)));item.append(head);
     if(!compact&&d.level!==null){const bar=el("div","bar");const fill=el("div","fill");fill.style.width=d.level+"%";bar.append(fill);item.append(bar);}
     const flags=el("div","flags");
-    if(!compact||attention(d))flags.append(el("span","flag",d.status));
-    if(d.priority&&(!compact||attention(d)))flags.append(el("span","flag","Priority"));
-    if(d.invalid)flags.append(el("span","flag bad","Invalid reading"));
-    if(d.missing)flags.append(el("span","flag bad","Missing battery reading"));
-    if(d.offline)flags.append(el("span","flag bad","No available state"));
-    else if(d.stale)flags.append(el("span","flag bad","Stale HA report"));
-    if(d.hidden)flags.append(el("span","flag","Hidden"));
+    if(!compact)flags.append(el("span","flag",d.status));
+    if(d.priority&&!compact)flags.append(el("span","flag","Priority"));
+    if(!compact){
+      if(d.invalid)flags.append(el("span","flag bad","Invalid reading"));
+      if(d.missing)flags.append(el("span","flag bad","Missing battery reading"));
+      if(d.offline)flags.append(el("span","flag bad","No available state"));
+      else if(d.stale)flags.append(el("span","flag bad","Stale HA report"));
+      if(d.hidden)flags.append(el("span","flag","Hidden"));
+    }else if(d.invalid||d.missing||d.offline||d.stale){
+      item.title=[d.invalid?"Invalid reading":"",d.missing?"Missing battery reading":"",d.offline?"No available state":"",d.stale?"Stale HA report":""].filter(Boolean).join(" · ");
+      const mark=el("span","compact-warning","!");mark.setAttribute("aria-label",item.title);mark.title=item.title;head.insertBefore(mark,head.lastChild);
+    }
     if(flags.childElementCount)item.append(flags);
     if(this.mode!=="overview"){
       const detail=el("div","muted",[(d.manufacturer||"")+" "+(d.model||""),"Last HA report: "+date(d.last_report),"Last replaced: "+date(d.replacement),
@@ -185,7 +251,7 @@ class BatteryBuddyCard extends HTMLElement {
     }
     return item;
   }
-  editor(d){
+  editor(d,cancel=()=>{this.edit=null;this.renderList();}){
     const box=el("div","editor"),s=d.settings||{};
     const cat=input(s.category||"");cat.placeholder=d.suggested_category;
     const zone=input(s.zone||"");zone.placeholder=d.zone;
@@ -200,7 +266,7 @@ class BatteryBuddyCard extends HTMLElement {
       field("Low % (blank = global)",low),field("Critical % (blank = global)",crit),field("Stale hours (0 = disabled)",stale),field("Priority device",priority));
     const actions=el("div","actions");
     actions.append(button("Save settings",()=>this.save({device:d.id,patch:{category:cat.value,zone:zone.value,battery_type:type.value,quantity:nullable(qty),low:nullable(low),critical:nullable(crit),stale_hours:nullable(stale),priority:priority.checked}})),
-      button("Cancel",()=>{this.edit=null;this.renderList();}));box.append(actions);
+      button("Cancel",cancel));box.append(actions);
     return box;
   }
   globalSettings(root){
@@ -215,9 +281,8 @@ class BatteryBuddyCard extends HTMLElement {
   catalog(root){
     const box=el("section","settings catalog");box.append(el("h3","","Battery types used in your home"));
     const types=new Map();
-    // Catalog intentionally covers ALL discovered devices, independently
-    // of maintenance filters and overview visibility.
-    for(const d of this.data.devices){
+    // Includes all monitored devices, independently of filters/overview visibility.
+    for(const d of this.data.devices.filter(monitored)){
       const key=d.battery_type||"Unknown battery type";
       if(!types.has(key))types.set(key,[]);
       types.get(key).push(d);
@@ -226,23 +291,27 @@ class BatteryBuddyCard extends HTMLElement {
     const entries=[];
     actions.append(button("Expand all devices",()=>{for(const entry of entries){entry.open=true;this.catalogOpen.add(entry.dataset.type);}}),
       button("Collapse all",()=>{for(const entry of entries){entry.open=false;this.catalogOpen.delete(entry.dataset.type);}}));
-    box.append(el("p","muted","Complete device-to-battery reference, including hidden and healthy devices. Expand a type to see every matching device."),actions);
+    box.append(el("p","muted","Complete reference for monitored devices, including hidden and healthy ones. Replacement totals use configured low/critical thresholds; missing or invalid readings alone do not count."),actions);
     for(const [type,devices] of [...types].sort((a,b)=>a[0]==="Unknown battery type"?1:b[0]==="Unknown battery type"?-1:a[0].localeCompare(b[0]))){
       const known=devices.reduce((sum,d)=>sum+(d.quantity||0),0),unknown=devices.filter(d=>!d.quantity).length;
+      const due=replacementSummary(devices);
+      const dueLabel=type==="Unknown battery type"?due.devices+" devices due · battery type unknown":due.cells+" cells to replace"+(due.uncertain?" + "+due.uncertain+" devices with unknown quantity":"")+" · "+due.devices+" devices due";
       const details=el("details","catalog-type");details.dataset.type=type;details.open=this.catalogOpen.has(type);
       const summary=el("summary");
       summary.append(el("strong","",type),el("span","muted",devices.length+" devices"+(type==="Unknown battery type"?"": " · "+known+" known cells"+(unknown?" · "+unknown+" quantity unknown":""))));
+      summary.append(el("span","replacement-count"+(due.devices?" replacement-due":""),dueLabel));
       details.append(summary);
       for(const d of devices.slice().sort((a,b)=>a.name.localeCompare(b.name))){
         const row=el("div","catalog-device"),identity=el("div","identity");
-        identity.append(button(d.name,()=>this.more(d),"name"),el("div","muted",[d.area,[d.manufacturer,d.model].filter(Boolean).join(" "),d.hidden?"Hidden from overview":""].filter(Boolean).join(" · ")));
+        identity.append(button(d.name,()=>{this.catalogEdit=d.id;this.catalogOpen.add(type);this.render();},"name"),el("div","muted",[d.area,[d.manufacturer,d.model].filter(Boolean).join(" "),d.hidden?"Hidden from overview":""].filter(Boolean).join(" · ")));
         const right=el("div","catalog-reading");right.append(el("strong","",batteryDescription(d)),batteryReading(d));
         row.classList.add(d.status.replace(/ /g,"-"));row.append(identity,right);details.append(row);
+        if(this.catalogEdit===d.id)details.append(this.editor(d,()=>{this.catalogEdit=null;this.render();}));
       }
       details.addEventListener("toggle",()=>{if(details.open)this.catalogOpen.add(type);else this.catalogOpen.delete(type);});
       entries.push(details);box.append(details);
     }
-    box.append(el("p","muted","Unknown types are not guessed. Assign them in Device Manager once confirmed."));root.append(box);
+    box.append(el("p","muted","Click any device name to edit its battery type and quantity directly. Unknown types are never guessed."));root.append(box);
   }
   render(){
     if(!this.shadowRoot)return;
@@ -259,13 +328,13 @@ class BatteryBuddyCard extends HTMLElement {
       button{cursor:pointer;color:var(--primary-color);font-weight:500}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary-color)}
       input,select{width:100%;min-width:0}input[type=checkbox]{width:20px;min-height:20px}
       .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px;margin:10px 0}
-      .stat{padding:10px;border-radius:10px;border:1px solid var(--divider-color);display:grid;gap:4px;text-align:center}.stat strong{font-size:1.4rem}.critical-stat{border-color:var(--error-color,#dc4444);color:var(--error-color,#dc4444);background:color-mix(in srgb,var(--error-color,#dc4444) 10%,transparent)}
+      .stat{padding:10px;border-radius:10px;border:1px solid var(--divider-color);display:grid;gap:4px;text-align:center}.stat strong{font-size:1.4rem}
       .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));grid-auto-rows:8px;grid-auto-flow:row dense;align-items:start;column-gap:12px;row-gap:0;margin-top:12px}
       .groups>.muted{grid-column:1/-1;grid-row:span 5}
       .group{align-self:start;box-sizing:border-box}
       .reading{display:inline-flex;align-items:center;justify-content:flex-end;gap:5px;color:var(--meter,var(--secondary-text-color));flex:0 0 auto;max-width:50%;white-space:nowrap}
       .battery-icon{width:28px;height:16px;flex:none}
-      .compact{padding:6px 0}.compact .name{font-size:.9rem;min-height:36px}.compact .level{font-size:.94rem}.compact .flags{margin:0 0 4px}
+      .compact .name{font-size:.86rem;min-height:26px;line-height:1.25}.compact .level{font-size:.86rem}.compact .battery-icon{width:22px;height:13px}.compact .device-head{flex-wrap:nowrap;gap:5px}.compact-warning{color:var(--warning-color,#c78b12);font-weight:700;font-size:.8rem}.compact .reading{gap:3px}
       .device.critical,.catalog-device.critical{border:1px solid var(--error-color,#dc4444);border-radius:9px;padding:8px;margin:5px 0;background:rgba(220,68,68,.09);background:color-mix(in srgb,var(--error-color,#dc4444) 10%,transparent)}
       .device.critical:last-child{border:1px solid var(--error-color,#dc4444)}
       .critical .level{font-weight:750}
@@ -273,11 +342,13 @@ class BatteryBuddyCard extends HTMLElement {
       .catalog-type summary{cursor:pointer;padding:4px 0;line-height:1.6}.catalog-type summary .muted{margin-inline-start:12px}
       .catalog-device{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--divider-color);--meter:var(--success-color,#299764)}
       .catalog-reading{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:.83rem;text-align:right;min-width:0;max-width:48%;overflow-wrap:anywhere}
+      .replacement-count{display:inline-block;margin-inline-start:12px;font-size:.83rem;color:var(--secondary-text-color)}.replacement-due{font-weight:600;color:var(--warning-color,#c78b12)}
+      .selection-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px;margin:12px 0}.selection-row{display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid var(--divider-color);border-radius:8px;cursor:pointer}.selection-row input{flex:none;margin-top:3px}.selection-row strong{overflow-wrap:anywhere}.selection-count{margin:8px 0}.selection-save:disabled{opacity:.45;cursor:default}
       .catalog-reading .reading{max-width:none}.catalog-reading .level{font-size:.9rem}
       .group,.settings{border:1px solid var(--divider-color);border-radius:12px;padding:12px;min-width:0}.settings{margin:12px 0}
-      .device{padding:10px 0;border-bottom:1px solid var(--divider-color);--meter:var(--success-color,#299764)}.device:last-child{border:0}.device.compact{padding:6px 0}.device.compact.critical{padding:6px 8px}
+      .device{padding:10px 0;border-bottom:1px solid var(--divider-color);--meter:var(--success-color,#299764)}.device:last-child{border:0}.device.compact{padding:2px 0}.device.compact.critical{padding:2px 5px;margin:2px 0}
       .critical,.invalid{--meter:var(--error-color,#dc4444)}.low{--meter:var(--warning-color,#c78b12)}.unavailable,.unknown,.no-warning{--meter:var(--secondary-text-color)}
-      .identity{flex:1;min-width:0}.name{border:0;padding:0;min-height:30px;max-width:100%;overflow-wrap:anywhere;text-align:left;font-weight:600;color:var(--primary-text-color)}
+      .identity{flex:1;min-width:0}.name{border:0;background:transparent;box-shadow:none;border-radius:0;padding:0;min-height:30px;max-width:100%;overflow-wrap:anywhere;text-align:left;font-weight:600;color:var(--primary-text-color)}
       .level{color:var(--meter);font-size:1.12rem;white-space:nowrap}.muted{color:var(--secondary-text-color);font-size:.82rem;overflow-wrap:anywhere}
       .bar{height:6px;background:var(--divider-color);border-radius:6px;margin-top:8px;overflow:hidden}.fill{height:100%;background:var(--meter)}
       .flags{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}.flag{font-size:.73rem;border:1px solid var(--divider-color);padding:2px 6px;border-radius:6px}.bad,.error{color:var(--error-color,#dc4444)}
@@ -285,17 +356,18 @@ class BatteryBuddyCard extends HTMLElement {
       @media(max-width:480px){ha-card{padding:10px}.controls{grid-template-columns:1fr 1fr}.groups{grid-template-columns:1fr}.device-head{flex-wrap:nowrap}.catalog-device{gap:6px}.reading{gap:3px}.battery-icon{width:24px}.catalog-type summary .muted{margin-inline-start:6px}}
     `;root.append(css);
     const card=el("ha-card"),header=el("div","header");
-    header.append(el("h2","",this.mode==="manager"?"Device Manager":this.mode==="maintenance"?"Maintenance":"Battery Buddy"),button("Refresh",()=>this.refresh()));card.append(header);root.append(card);
+    header.append(el("h2","",this.mode==="manager"?"Device Manager":this.mode==="maintenance"?"Maintenance":this.mode==="selection"?"Device Selection":"Battery Buddy"),button("Refresh",()=>this.refresh()));card.append(header);root.append(card);
     if(this.error)card.append(el("p","error",this.error+" — verify integration setup and administrator access."));
     if(!this.data){card.append(el("p","muted","Connecting to Battery Buddy…"));return;}
-    const rows=this.mode==="overview"?this.data.devices.filter(d=>!d.hidden):this.data.devices;
+    if(this.mode==="selection"){this.selectionPanel(card);return;}
+    const rows=this.data.devices.filter(d=>monitored(d)&&(this.mode!=="overview"||!d.hidden));
     const summary=el("div","summary");
     const stats=[["Devices",rows.length,"all"],["Critical",rows.filter(d=>d.status==="critical").length,"critical"],["Low",rows.filter(d=>d.status==="low").length,"low"],["Stale / missing",rows.filter(d=>d.stale||d.offline||d.missing).length,"stale"],["Invalid",rows.filter(d=>d.invalid).length,"invalid"]];
-    for(const [label,num,filter] of stats){const b=button("",()=>{this.filter=filter;this.render();},"stat"+(filter==="critical"&&num?" critical-stat":""));b.append(el("strong","",num),el("span","",label));summary.append(b);}
+    for(const [label,num,filter] of stats){const b=button("",()=>{this.filter=filter;this.render();},"stat");b.append(el("strong","",num),el("span","",label));summary.append(b);}
     card.append(summary);
     if(this.mode==="manager")this.globalSettings(card);
     if(this.mode==="maintenance")this.catalog(card);
-    if(this.mode==="overview")card.append(el("p","muted","Switch grouping here without leaving the overview. Hidden devices: "+this.data.devices.filter(d=>d.hidden).length+"."));
+    if(this.mode==="overview")card.append(el("p","muted","Switch grouping here without leaving the overview. Hidden devices: "+this.data.devices.filter(d=>monitored(d)&&d.hidden).length+". Excluded from monitoring: "+this.data.devices.filter(d=>!monitored(d)).length+"."));
     this.controls(card);card.append(el("div","groups"));this.renderList();
     card.append(el("p","muted","Battery Buddy "+VERSION+" · automatic refresh every minute while idle"));
   }
@@ -310,7 +382,7 @@ class BatteryBuddyPanel extends HTMLElement {
     style.textContent=`
       :host{display:block;height:100%;overflow:auto;color:var(--primary-text-color);background:var(--lovelace-background,var(--primary-background-color))}
       .top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:0 16px;min-height:56px;background:var(--app-header-background-color,var(--card-background-color));color:var(--app-header-text-color,var(--primary-text-color));box-shadow:0 1px 4px #0002}
-      .title{font-size:20px;font-weight:500;flex:1}.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:12px 16px 0;max-width:1600px;margin:auto}
+      .brand-icon{width:34px;height:34px;border-radius:7px;object-fit:contain}.title{font-size:20px;font-weight:500;flex:1}.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:12px 16px 0;max-width:1600px;margin:auto}
       button{font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:8px;padding:10px 14px;cursor:pointer;min-height:44px}
       button[aria-selected=true]{border-color:var(--primary-color);color:var(--primary-color);font-weight:600}
       button:focus-visible{outline:2px solid var(--primary-color)}
@@ -318,11 +390,11 @@ class BatteryBuddyPanel extends HTMLElement {
       @media(max-width:600px){main{padding:8px}.tabs{padding:8px;gap:4px}.tabs button{padding:8px;flex:1}}
     `;
     const top=el("header","top");this.menu=document.createElement("ha-menu-button");
-    top.append(this.menu,el("span","title","Battery Buddy"));
+    const logo=el("img","brand-icon");logo.src="/battery_buddy_static/"+VERSION+"/icon.webp";logo.alt="";top.append(this.menu,logo,el("span","title","Battery Buddy"));
     this.tabs=el("nav","tabs");this.tabs.setAttribute("aria-label","Battery Buddy views");
     this.main=el("main");root.append(style,top,this.tabs,this.main);
     this.cards=new Map();
-    for(const [mode,label] of [["overview","Overview"],["manager","Device Manager"],["maintenance","Maintenance"]]){
+    for(const [mode,label] of [["overview","Overview"],["manager","Device Manager"],["maintenance","Maintenance"],["selection","Device Selection"]]){
       const b=button(label,()=>this.switchMode(mode));
       b.dataset.mode=mode;this.tabs.append(b);
     }

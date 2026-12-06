@@ -4,13 +4,17 @@
 
 [Outline icon](assets/icon-outline.webp) · [Retro icon](assets/icon-retro.webp)
 
-A local Home Assistant battery control center. **0.2.1 Marketplace preview — 0.2.0 installed and working on the initial HA instance; 0.2.1 UI changes await live validation.**
+A local Home Assistant battery control center. **0.3.0 Marketplace preview — monitoring selection, compact/normal views and maintenance improvements.**
 
-## Three views
+## Four views
 
-- **Overview:** Switch between device/sensor type, room/area, floor/zone, physical battery type, integration or a flat list right on the main view. Compact icon-and-percentage rows by default, with an optional detailed display. Search, sort, filter, prioritize safety devices and enter maintenance mode with Needs attention.
-- **Device Manager:** All discovered devices, including hidden ones. Persist visibility, favorites, priority, category/zone overrides, physical battery type/quantity, thresholds and report-age overrides. Global defaults: critical ≤10%, low ≤25%, stale report ≥168 hours (configurable; 0 disables age checks).
-- **Maintenance:** Expandable catalog of every device by physical battery type (including hidden/healthy devices and unknown types); replacement recording, undo, elapsed time since replacement and average completed replacement intervals. No purchase list or stock tracking.
+- **Overview:** Switch between device/sensor type, room/area, floor/zone, physical battery type, integration or a flat list right on the main view. Original normal view by default, with optional tighter compact icon-and-percentage rows. Search, sort, filter, prioritize safety devices and enter maintenance mode with Needs attention.
+- **Device Manager:** All monitored devices, including those hidden on Overview. Persist visibility, favorites, priority, category/zone overrides, physical battery type/quantity, thresholds and report-age overrides. Global defaults: critical ≤10%, low ≤25%, stale report ≥168 hours (configurable; 0 disables age checks).
+- **Maintenance:** Expandable catalog of monitored devices by physical battery type (including hidden/healthy devices and unknown types), per-type replacement counts and direct editing; replacement recording, undo, elapsed time since replacement and average completed replacement intervals. No purchase list or stock tracking.
+
+- **Device Selection:** All discovered devices selected by default. Deselect duplicate or unwanted rows using checkboxes, search, and bulk selection; save the changes server-side. Excluded devices are omitted from all active views and replacement counts; history is retained and new devices default to selected. This never disables a Home Assistant entity or its automations. Priority-device exclusions require confirmation.
+
+Replacement totals include monitored devices at or below the configured low/critical thresholds or with a binary low-battery warning, counting known cells and separately identifying unknown quantities. Invalid or missing readings alone do not imply replacement. Hidden-from-Overview devices remain monitored unless explicitly deselected.
 
 ## How it works
 
@@ -27,14 +31,14 @@ The integration and its entire frontend are packaged together. After installatio
 <!-- ha-marketplace:exclude-start -->
 [Open Battery Buddy in Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
 
-The native Marketplace requires a public GitHub repository. This repository is public and v0.2.0 has been installed successfully; the v0.2.1 layout and catalog improvements are awaiting live validation. No public catalog submission is needed to add a public custom repository by link.
+The native Marketplace requires a public GitHub repository. This repository is public and v0.2.0 has been installed successfully; the v0.3.0 changes await live validation. No public catalog submission is needed to add a public custom repository by link.
 <!-- ha-marketplace:exclude-end -->
 
 1. Open Settings > Marketplace, add Battery Buddy as a custom Integration repository if prompted, and select Install.
 2. Select Set up (or Settings > Devices & services > Add integration > Battery Buddy) once.
 3. Open Battery Buddy in the sidebar.
 
-For updates, use the Marketplace Update button and complete the Home Assistant restart if requested. The integration serves a versioned bundled JavaScript module and registers the panel on startup; both are installed by the same package. Stored preferences and replacement history are outside the integration directory and survive updates.
+For updates, use the Marketplace Update button and complete the Home Assistant restart if requested. The integration serves a versioned bundled JavaScript module and registers the panel on startup; both are installed by the same package. The three fox icons are bundled in the integration. The original full-color fox is the official local HA brand icon and panel header; the two alternate icons are retained as assets. The native sidebar glyph remains the standard battery icon. Stored preferences and replacement history are outside the integration directory and survive updates.
 
 Existing Climate and Batteries dashboards are not edited. This is a custom sidebar panel, not a Lovelace dashboard editable through the dashboard editor. The interface requires a Home Assistant administrator; non-admin viewers are not supported yet. No external API or other custom card is needed.
 

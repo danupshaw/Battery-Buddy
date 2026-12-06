@@ -14,6 +14,13 @@
 - Preserve server-side history through updates; versioned frontend URL and panel cleanup on unload.
 - Public distribution approval, release tagging and end-to-end install/update testing remain pending.
 
+## 0.3.0 — Monitoring selection and UI refinement
+- Normal Overview restored; compact single-row alternative, transparent names, neutral summary counters.
+- Persistent, explicit device selection with all newly discovered devices included by default.
+- Direct catalog editing and per-type replacement totals using configured thresholds.
+- Original fox installed as native integration brand and panel header; both alternatives bundled.
+- End-to-end testing of the new selection API and layout remains pending.
+
 ## 1.0.0 — Validated production baseline
 - Complete TESTING.md on the target installation; correct edge cases and model classification.
 - Expand verified battery-type library for installed device models and optionally integrate Battery Notes.

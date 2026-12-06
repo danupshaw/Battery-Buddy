@@ -11,7 +11,7 @@ from homeassistant.helpers.storage import Store
 from .model import classify, category, BATTERY_LIBRARY, SAFETY
 
 DOMAIN = "battery_buddy"
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 PANEL_PATH = "battery-buddy"
 STATIC_URL = f"/battery_buddy_static/{VERSION}/battery-buddy.js"
 DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168}
@@ -93,7 +93,7 @@ def discover(hass, data):
         rows.append({"id": key, "name": name, "entity_id": primary["entity_id"], "readings": readings,
             "area": area.name if area else "Unassigned", "zone": cfg.get("zone") or (floor.name if floor else "No floor"),
             "category": kind, "suggested_category": guessed, "manufacturer": device.manufacturer if device else None,
-            "model": model, "platform": entry.platform if entry else None, "hidden": cfg.get("hidden", False),
+            "model": model, "platform": entry.platform if entry else None, "hidden": cfg.get("hidden", False), "monitored": cfg.get("monitored", True),
             "favorite": cfg.get("favorite", False), "priority": cfg.get("priority", kind in SAFETY),
             "battery_type": cfg.get("battery_type") or known[0], "quantity": cfg.get("quantity") or known[1],
             "battery_source": "manual" if cfg.get("battery_type") else ("verified model" if known[0] else "unknown"),
@@ -189,8 +189,37 @@ async def async_setup(hass, config):
             data.update(updated)
             connection.send_result(msg["id"], {"version": VERSION, "devices": discover(hass, data), "defaults": data["defaults"]})
 
+    @websocket_api.websocket_command({
+        vol.Required("type"): "battery_buddy/selection",
+        vol.Required("changes"): vol.All({str: bool}, vol.Length(min=1, max=10000)),
+    })
+    @websocket_api.async_response
+    async def selection(hass, connection, msg):
+        """Persist a batch of explicit monitoring decisions without losing history."""
+        if not allowed(connection, msg):
+            return
+        async with lock:
+            from copy import deepcopy
+            changes = msg["changes"]
+            known = {row["id"] for row in discover(hass, data)}
+            if set(changes) - known:
+                connection.send_error(msg["id"], "not_found", "A selected device is no longer discovered. Refresh and try again.")
+                return
+            updated = deepcopy(data)
+            for key, enabled in changes.items():
+                cfg = updated["devices"].setdefault(key, {})
+                if enabled:
+                    cfg.pop("monitored", None)
+                else:
+                    cfg["monitored"] = False
+            await store.async_save(updated)
+            data.clear()
+            data.update(updated)
+            connection.send_result(msg["id"], {"version": VERSION, "devices": discover(hass, data), "defaults": data["defaults"]})
+
     websocket_api.async_register_command(hass, snapshot)
     websocket_api.async_register_command(hass, save)
+    websocket_api.async_register_command(hass, selection)
     return True
 
 async def async_setup_entry(hass, entry):
@@ -199,7 +228,8 @@ async def async_setup_entry(hass, entry):
     if not runtime["static_registered"]:
         path = Path(__file__).parent / "frontend" / "battery-buddy.js"
         await hass.http.async_register_static_paths([
-            StaticPathConfig(STATIC_URL, str(path), cache_headers=False)
+            StaticPathConfig(STATIC_URL, str(path), cache_headers=False),
+            StaticPathConfig(f"/battery_buddy_static/{VERSION}/icon.webp", str(path.parent / "icon.webp"), cache_headers=False)
         ])
         runtime["static_registered"] = True
     await panel_custom.async_register_panel(

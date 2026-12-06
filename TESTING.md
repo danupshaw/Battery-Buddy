@@ -40,3 +40,13 @@ Do not deliberately disable safety-critical devices for testing.
 - [ ] Critical devices show a red border and subtle red background in every view and the expanded catalog; normal and invalid readings retain distinct status cues.
 - [ ] Maintenance catalog expands by battery type and Expand all includes every discovered device, independent of filters/visibility. Verify quantity, names, area, unknown type, and collapse controls.
 - [ ] Verify expanded catalog state remains after automatic refresh and that replacement/edit controls still work.
+
+## v0.3.0 regression checks
+
+- [ ] Original normal Overview is default; compact is a true single-row display, without separate badges. Toggle without changing grouping/filter.
+- [ ] Critical counter has the same styling as other counters; device name backgrounds remain transparent on critical cards.
+- [ ] All existing and newly discovered devices default to monitored unless explicitly excluded. Exclude a duplicate from Device Selection, save, reload and verify exclusion from Overview, Manager, Maintenance and counts. Re-select and verify history remains. Hidden devices remain monitored and appear in Maintenance.
+- [ ] Search by entity ID; select/deselect filtered rows; discard unsaved edits. Excluding priority devices asks for confirmation.
+- [ ] Click a device under Unknown battery type and edit its type and quantity; save and verify movement to the correct catalog group. Cancel leaves values unchanged.
+- [ ] Per-type replacement counts use low/critical devices only, known cell quantities and explicit unknown-quantity counts; invalid and missing-only readings do not count.
+- [ ] Original colorful fox appears in panel header and installed integration brand; alternate icon assets are installed. Verify both HA themes.
