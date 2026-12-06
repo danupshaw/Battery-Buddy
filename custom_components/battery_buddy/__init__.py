@@ -11,7 +11,7 @@ from homeassistant.helpers.storage import Store
 from .model import classify, category, BATTERY_LIBRARY, SAFETY
 
 DOMAIN = "battery_buddy"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 PANEL_PATH = "battery-buddy"
 STATIC_URL = f"/battery_buddy_static/{VERSION}/battery-buddy.js"
 DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168}
@@ -191,7 +191,7 @@ async def async_setup(hass, config):
 
     @websocket_api.websocket_command({
         vol.Required("type"): "battery_buddy/selection",
-        vol.Required("changes"): vol.All({str: bool}, vol.Length(min=1, max=10000)),
+        vol.Required("changes"): vol.All({str: vol.Any(bool, vol.In(("visible", "hidden", "excluded")))}, vol.Length(min=1, max=10000)),
     })
     @websocket_api.async_response
     async def selection(hass, connection, msg):
@@ -206,12 +206,17 @@ async def async_setup(hass, config):
                 connection.send_error(msg["id"], "not_found", "A selected device is no longer discovered. Refresh and try again.")
                 return
             updated = deepcopy(data)
-            for key, enabled in changes.items():
+            for key, status in changes.items():
                 cfg = updated["devices"].setdefault(key, {})
-                if enabled:
-                    cfg.pop("monitored", None)
-                else:
+                # Boolean requests from older cached frontends remain supported.
+                if status is False or status == "excluded":
                     cfg["monitored"] = False
+                else:
+                    cfg.pop("monitored", None)
+                    if status == "visible":
+                        cfg["hidden"] = False
+                    elif status == "hidden":
+                        cfg["hidden"] = True
             await store.async_save(updated)
             data.clear()
             data.update(updated)

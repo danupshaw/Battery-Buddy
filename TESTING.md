@@ -50,3 +50,12 @@ Do not deliberately disable safety-critical devices for testing.
 - [ ] Click a device under Unknown battery type and edit its type and quantity; save and verify movement to the correct catalog group. Cancel leaves values unchanged.
 - [ ] Per-type replacement counts use low/critical devices only, known cell quantities and explicit unknown-quantity counts; invalid and missing-only readings do not count.
 - [ ] Original colorful fox appears in panel header and installed integration brand; alternate icon assets are installed. Verify both HA themes.
+
+## v0.3.1 checks
+
+- [ ] Normal and Compact are visible buttons above Overview summary counters. Only the active display button is highlighted.
+- [ ] Click Devices, Critical, Low, Stale / missing and Invalid; exactly the matching counter is selected and the Show filter stays synchronized. Change Show directly and verify counters synchronize (no highlighted counter for an unmatched filter).
+- [ ] Device Selection contains separate persisted-status sections for shown, hidden and not monitored. Change states, verify pending counts, save, then verify rows move into the appropriate sections and restart preserves settings.
+- [ ] Group each section by device type, room, floor/zone and name; search and bulk actions affect matching rows only. Excluded devices can be restored as shown or hidden.
+- [ ] Verify hidden devices remain in Maintenance and excluded devices do not. No history or HA entity settings are lost. Older Boolean selection API requests still work.
+- [ ] Recheck maintenance catalog editors and all installed icon assets.

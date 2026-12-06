@@ -21,6 +21,11 @@
 - Original fox installed as native integration brand and panel header; both alternatives bundled.
 - End-to-end testing of the new selection API and layout remains pending.
 
+## 0.3.1 — Navigation and selection polish
+- Explicit Normal/Compact toggle and active summary counters.
+- Three-state device selection, saved status sections and grouping by device type, room, floor/zone or name.
+- Preserve maintenance catalog and existing history; backwards-compatible selection API.
+
 ## 1.0.0 — Validated production baseline
 - Complete TESTING.md on the target installation; correct edge cases and model classification.
 - Expand verified battery-type library for installed device models and optionally integrate Battery Notes.
