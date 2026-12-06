@@ -1,12 +1,12 @@
 # Battery Buddy
 
-A local Home Assistant battery control center. **0.2.0 Marketplace preview — not yet validated on a running Home Assistant instance.**
+A local Home Assistant battery control center. **0.2.1 Marketplace preview — 0.2.0 installed and working on the initial HA instance; 0.2.1 UI changes await live validation.**
 
 ## Three views
 
-- **Overview:** Switch between device/sensor type, room/area, floor/zone, physical battery type, integration or a flat list right on the main view. Search, sort, filter, prioritize safety devices and enter maintenance mode with Needs attention.
+- **Overview:** Switch between device/sensor type, room/area, floor/zone, physical battery type, integration or a flat list right on the main view. Compact icon-and-percentage rows by default, with an optional detailed display. Search, sort, filter, prioritize safety devices and enter maintenance mode with Needs attention.
 - **Device Manager:** All discovered devices, including hidden ones. Persist visibility, favorites, priority, category/zone overrides, physical battery type/quantity, thresholds and report-age overrides. Global defaults: critical ≤10%, low ≤25%, stale report ≥168 hours (configurable; 0 disables age checks).
-- **Maintenance:** Catalog of battery types in use; replacement recording, undo, elapsed time since replacement and average completed replacement intervals. No purchase list or stock tracking.
+- **Maintenance:** Expandable catalog of every device by physical battery type (including hidden/healthy devices and unknown types); replacement recording, undo, elapsed time since replacement and average completed replacement intervals. No purchase list or stock tracking.
 
 ## How it works
 
@@ -23,7 +23,7 @@ The integration and its entire frontend are packaged together. After installatio
 <!-- ha-marketplace:exclude-start -->
 [Open Battery Buddy in Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
 
-The native Marketplace requires a public GitHub repository. While this repository is private the link cannot install it; the owner must explicitly approve publication or publish a separate public distribution repository. This preview is not yet live-tested. No public catalog submission is needed to add a public custom repository by link.
+The native Marketplace requires a public GitHub repository. This repository is public and v0.2.0 has been installed successfully; the v0.2.1 layout and catalog improvements are awaiting live validation. No public catalog submission is needed to add a public custom repository by link.
 <!-- ha-marketplace:exclude-end -->
 
 1. Open Settings > Marketplace, add Battery Buddy as a custom Integration repository if prompted, and select Install.
