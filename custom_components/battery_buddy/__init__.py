@@ -2,13 +2,18 @@
 from collections import defaultdict
 from datetime import datetime, timezone
 import asyncio
+from pathlib import Path
 import voluptuous as vol
-from homeassistant.components import websocket_api
+from homeassistant.components import frontend, panel_custom, websocket_api
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.helpers import area_registry, device_registry, entity_registry, floor_registry
 from homeassistant.helpers.storage import Store
 from .model import classify, category, BATTERY_LIBRARY, SAFETY
 
 DOMAIN = "battery_buddy"
+VERSION = "0.2.0"
+PANEL_PATH = "battery-buddy"
+STATIC_URL = f"/battery_buddy_static/{VERSION}/battery-buddy.js"
 DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168}
 UNAVAILABLE = {"unknown", "unavailable"}
 
@@ -119,11 +124,14 @@ async def async_setup(hass, config):
     data = {"defaults": {**DEFAULTS, **saved.get("defaults", {})},
             "devices": saved.get("devices", {}), "replacements": saved.get("replacements", {})}
     lock = asyncio.Lock()
-    hass.data[DOMAIN] = {"store": store, "data": data}
+    hass.data[DOMAIN] = {"store": store, "data": data, "active": False, "static_registered": False}
 
     def allowed(connection, msg):
         if not connection.user.is_admin:
             connection.send_error(msg["id"], "unauthorized", "Battery Buddy requires a Home Assistant administrator.")
+            return False
+        if not hass.data[DOMAIN]["active"]:
+            connection.send_error(msg["id"], "not_loaded", "Battery Buddy is not set up.")
             return False
         return True
 
@@ -132,7 +140,7 @@ async def async_setup(hass, config):
     async def snapshot(hass, connection, msg):
         if allowed(connection, msg):
             async with lock:
-                connection.send_result(msg["id"], {"version": "0.1.0", "devices": discover(hass, data), "defaults": data["defaults"]})
+                connection.send_result(msg["id"], {"version": VERSION, "devices": discover(hass, data), "defaults": data["defaults"]})
 
     @websocket_api.websocket_command({vol.Required("type"): "battery_buddy/save", vol.Optional("device"): str,
         vol.Optional("patch", default={}): DEVICE_PATCH, vol.Optional("defaults", default={}): DEFAULT_PATCH,
@@ -179,11 +187,37 @@ async def async_setup(hass, config):
             await store.async_save(updated)
             data.clear()
             data.update(updated)
-            connection.send_result(msg["id"], {"version": "0.1.0", "devices": discover(hass, data), "defaults": data["defaults"]})
+            connection.send_result(msg["id"], {"version": VERSION, "devices": discover(hass, data), "defaults": data["defaults"]})
 
     websocket_api.async_register_command(hass, snapshot)
     websocket_api.async_register_command(hass, save)
     return True
 
 async def async_setup_entry(hass, entry):
+    """Register the bundled panel after the config entry is loaded."""
+    runtime = hass.data[DOMAIN]
+    if not runtime["static_registered"]:
+        path = Path(__file__).parent / "frontend" / "battery-buddy.js"
+        await hass.http.async_register_static_paths([
+            StaticPathConfig(STATIC_URL, str(path), cache_headers=False)
+        ])
+        runtime["static_registered"] = True
+    await panel_custom.async_register_panel(
+        hass=hass,
+        frontend_url_path=PANEL_PATH,
+        webcomponent_name="battery-buddy-panel",
+        module_url=STATIC_URL,
+        sidebar_title="Battery Buddy",
+        sidebar_icon="mdi:battery-charging",
+        require_admin=True,
+        embed_iframe=False,
+    )
+    runtime["active"] = True
     return True
+
+async def async_unload_entry(hass, entry):
+    """Remove sidebar access without deleting maintenance history."""
+    hass.data[DOMAIN]["active"] = False
+    frontend.async_remove_panel(hass, PANEL_PATH)
+    return True
+
