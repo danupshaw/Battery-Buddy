@@ -42,6 +42,16 @@
 - Continue real-world validation of automatic replacement estimates, restart behavior, reporting cadence and device classifications using TESTING.md.
 - Marketplace custom-repository installation and updates are supported; official catalog submission is optional and remains future work.
 
+## 1.0.1 — Branding hotfix
+- Restore the original fox in the panel and supply explicit light/dark branding assets.
+
+## 1.0.2 — Marketplace version display (next iteration, highest priority)
+- Publish versioned GitHub releases and matching semantic-version tags (for example, `v1.0.2`) rather than distributing only untagged main-branch commits.
+- Verify Marketplace selects the release-based download source and displays the actual application version instead of a short commit hash (such as `0733ad9`).
+- Keep the release tag, integration manifest, backend version, frontend version and documentation synchronized.
+- Test migration from the current commit-based installation, confirm update detection and preservation of settings/history, and document any one-time download-source change.
+- Make this release verification a requirement for every subsequent Battery Buddy update.
+
 ## 1.1.0 — Improved battery intelligence
 - Expand verified automatic battery-type identification.
 - Improve unresponsive device detection using device-specific heartbeat/availability evidence and integration-specific reporting intervals.
