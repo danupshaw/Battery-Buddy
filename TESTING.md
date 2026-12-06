@@ -31,3 +31,12 @@ These checks do not exercise Home Assistant APIs. Before calling this v1.0.0:
 - [ ] Remove the integration and Marketplace package if rolling back, without altering other dashboards.
 
 Do not deliberately disable safety-critical devices for testing.
+
+## v0.2.1 visual regression checks
+
+- [ ] Compact Overview: name, filled horizontal battery icon and percentage; warning-only and unknown readings are not shown as a fake percentage.
+- [ ] Switch between compact and detailed display without losing filters or grouping.
+- [ ] In each view, compare groups of very different heights at phone, tablet and desktop widths. Shorter columns fill without waiting for the tallest card. Check resizing and opening device editors for overlap.
+- [ ] Critical devices show a red border and subtle red background in every view and the expanded catalog; normal and invalid readings retain distinct status cues.
+- [ ] Maintenance catalog expands by battery type and Expand all includes every discovered device, independent of filters/visibility. Verify quantity, names, area, unknown type, and collapse controls.
+- [ ] Verify expanded catalog state remains after automatic refresh and that replacement/edit controls still work.
