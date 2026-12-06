@@ -10,6 +10,8 @@ done
 [[ -n "$config" ]] || { echo "Run in the Home Assistant Advanced SSH & Web Terminal app."; exit 1; }
 command -v ha >/dev/null
 command -v python3 >/dev/null
+command -v flock >/dev/null || { echo "flock is required; install the util-linux package in the SSH app."; exit 1; }
+export PYTHONDONTWRITEBYTECODE=1
 [[ -f custom_components/battery_buddy/manifest.json && -f www/battery-buddy.js && -f dashboard.yaml ]]
 git diff --quiet && git diff --cached --quiet || { echo "Repository has local edits; refusing to install."; exit 1; }
 commit=$(git rev-parse HEAD)
