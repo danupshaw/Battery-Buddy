@@ -90,3 +90,9 @@ Do not deliberately disable safety-critical devices for testing.
 - [ ] Update from 0.4.0 through Marketplace and restart Core; verify integration, frontend footer and versioned assets show 1.0.0.
 - [ ] Verify all settings, catalog assignments, exclusions, favorites and replacement history remain intact.
 - [ ] Continue live replacement-detector and cross-device acceptance checks from earlier sections. Promotion to 1.0.0 does not certify unfinished tests.
+
+## v1.0.1 branding hotfix
+
+- [ ] Verify the original fox in the panel header after Marketplace update and Core restart; embedded PNG uses the exact canonical assets/icon.png bytes.
+- [ ] Verify integration branding in light and dark themes with a freshly loaded browser. Marketplace and HA brand caches may show stale external images.
+- [ ] Verify no changes to monitoring settings or replacement history.

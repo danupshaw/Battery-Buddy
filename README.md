@@ -6,7 +6,7 @@
 
 Battery Buddy brings your battery-powered devices together in one place. See which batteries need attention, find the right replacement cells, and keep track of the devices that matter to you — without maintaining lists of entities or editing dashboard YAML.
 
-**Current version: 1.0.0 · First major release**
+**Current version: 1.0.1 · Branding hotfix**
 
 <!-- ha-marketplace:exclude-start -->
 [Open Battery Buddy in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
@@ -121,4 +121,4 @@ The detected date is an estimate, not proof of a physical replacement. If an est
 
 Remove the Battery Buddy integration from Devices & services, then uninstall the package in Marketplace and follow any restart prompt. The sidebar panel is removed and stored battery history is deliberately retained. The old terminal installer and dashboard YAML are historical development files, not part of the current installation workflow.
 
-Version 1.0.0 promotes the polished 0.4.0 feature set without changing its behavior. Long-term real-world validation of automatic replacement detection and the remaining acceptance checks are ongoing. See [TESTING.md](TESTING.md) for the checklist and [ROADMAP.md](ROADMAP.md) for planned improvements.
+Version 1.0.1 preserves the polished 0.4.0 feature set without changing its behavior. Long-term real-world validation of automatic replacement detection and the remaining acceptance checks are ongoing. See [TESTING.md](TESTING.md) for the checklist and [ROADMAP.md](ROADMAP.md) for planned improvements.
