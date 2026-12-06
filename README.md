@@ -1,6 +1,6 @@
 # Battery Buddy
 
-A local Home Assistant battery control center. **0.1.0 preview — not yet validated on a running Home Assistant instance.**
+A local Home Assistant battery control center. **0.2.0 Marketplace preview — not yet validated on a running Home Assistant instance.**
 
 ## Three views
 
@@ -16,25 +16,29 @@ Settings and replacement history are saved by HA's Store API on the server. The 
 
 The battery library contains model-specific reference facts; see [BATTERY_TYPES.md](BATTERY_TYPES.md). Unknown models need manual confirmation. A reading of 180% is invalid, not healthy; a binary warning OFF is not a measured 100%. Low-battery warning ON is critical. Staleness uses available operational HA entity report timestamps where possible; it is advisory, not proof of radio communication or battery failure. Startup/restored states and sleepy devices can mask or mimic a stale report. No notifications are sent by this preview. Replacement longevity is calculated from manually recorded replacement intervals, not a discharge prediction.
 
-## Guided installation and updates (recommended)
+## Install and update through Marketplace
 
-Use the [single-command installer](INSTALL.md) in the Home Assistant Advanced SSH & Web Terminal app. It downloads or updates the private Git repository, installs both code components, validates HA configuration, restarts Core when needed, and provisions the integration, versioned dashboard resource and separate test dashboard through the local HA API. One-time GitHub read-only authentication is required. This is a user-triggered preview installer, not a scheduled automatic updater.
+The integration and its entire frontend are packaged together. After installation and one-time integration setup, Battery Buddy automatically registers its own sidebar panel at /battery-buddy. No terminal, resource registration, or dashboard YAML is needed.
 
-## Manual test installation (fallback)
+<!-- ha-marketplace:exclude-start -->
+[Open Battery Buddy in Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
 
-1. Create a Home Assistant backup. Download this repository as a ZIP (private repo requires GitHub login), then extract it.
-2. Copy the entire custom_components/battery_buddy folder into /config/custom_components/battery_buddy/ on Home Assistant. Preserve the translations subfolder and all Python/JSON files.
-3. Copy www/battery-buddy.js to /config/www/battery-buddy.js (create www if needed).
-4. Restart Home Assistant. Open Settings → Devices & services → Add integration → Battery Buddy. Complete the setup. If it is not listed, check Settings → System → Logs, the folder path and restart.
-5. Open Settings → Dashboards → menu → Resources (enable Advanced mode in your profile if needed). Add /local/battery-buddy.js?v=0.1.0 as JavaScript module. Register once only.
-6. In Settings → Dashboards, create a **new** dashboard called Battery Buddy Test (URL path battery-buddy-test). Open it, edit dashboard, then open Raw configuration editor from its menu. Replace the new dashboard's configuration with the contents of dashboard.yaml. Save. Existing Climate and Batteries dashboards are untouched.
-7. Test as an administrator on phone, tablet and desktop. See [TESTING.md](TESTING.md).
+The native Marketplace requires a public GitHub repository. While this repository is private the link cannot install it; the owner must explicitly approve publication or publish a separate public distribution repository. This preview is not yet live-tested. No public catalog submission is needed to add a public custom repository by link.
+<!-- ha-marketplace:exclude-end -->
 
-The API requires a Home Assistant administrator for reading and writing. Non-admin tablet accounts cannot use this preview. It is local-only and needs no cloud account, Battery Notes integration, or other custom card. HA itself is required; no outside Python libraries besides HA's own dependencies.
+1. Open Settings > Marketplace, add Battery Buddy as a custom Integration repository if prompted, and select Install.
+2. Select Set up (or Settings > Devices & services > Add integration > Battery Buddy) once.
+3. Open Battery Buddy in the sidebar.
 
-## Updating / rollback
+For updates, use the Marketplace Update button and complete the Home Assistant restart if requested. The integration serves a versioned bundled JavaScript module and registers the panel on startup; both are installed by the same package. Stored preferences and replacement history are outside the integration directory and survive updates.
 
-Back up before replacing files. Update the integration and JS together; restart HA and bump the module URL query version to avoid stale frontend cache. Do not edit HA's .storage files. To roll back, remove the test dashboard, delete only its resource, remove the integration via Settings → Devices & services, remove its custom_components folder and JS file, then restart. Keep the backup if replacement history is needed. The guided installer is committed but has not yet been run on the target Home Assistant instance.
+Existing Climate and Batteries dashboards are not edited. This is a custom sidebar panel, not a Lovelace dashboard editable through the dashboard editor. The interface requires a Home Assistant administrator; non-admin viewers are not supported yet. No external API or other custom card is needed.
+
+## Legacy installation and rollback
+
+The old shell installer, dashboard.yaml and www card are retained for historical 0.1.0 development only; they are not part of the Marketplace installation. Do not run the old installer on 0.2.0. Existing manually installed previews should be backed up and reviewed before migrating; any old test dashboard and resource may need manual removal. The new panel uses its own path and element names and does not modify them.
+
+To remove the Marketplace installation, remove the Battery Buddy integration in Devices & services, then uninstall the package in Marketplace. Follow its restart prompt. The integration removes its sidebar panel on unload and deliberately retains its stored battery history.
 
 ## Validation
 
