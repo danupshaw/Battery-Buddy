@@ -1,5 +1,9 @@
 # Battery Buddy
 
+<img src="assets/icon.webp" alt="Battery Buddy fox mascot" width="128" />
+
+[Outline icon](assets/icon-outline.webp) · [Retro icon](assets/icon-retro.webp)
+
 A local Home Assistant battery control center. **0.2.1 Marketplace preview — 0.2.0 installed and working on the initial HA instance; 0.2.1 UI changes await live validation.**
 
 ## Three views
