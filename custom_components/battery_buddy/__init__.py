@@ -11,7 +11,7 @@ from homeassistant.helpers.storage import Store
 from .model import classify, category, BATTERY_LIBRARY, SAFETY
 
 DOMAIN = "battery_buddy"
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 PANEL_PATH = "battery-buddy"
 STATIC_URL = f"/battery_buddy_static/{VERSION}/battery-buddy.js"
 DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168}

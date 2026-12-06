@@ -1,5 +1,5 @@
-/* Battery Buddy 0.3.2 — local Home Assistant sidebar panel */
-const VERSION = "0.3.2";
+/* Battery Buddy 0.3.3 — local Home Assistant sidebar panel */
+const VERSION = "0.3.3";
 const GROUPS = [["category","Device / sensor type"],["area","Room / area"],["zone","Floor / zone"],["battery_type","Battery type"],["platform","Integration"],["none","All devices"]];
 const CATEGORIES = ["Climate","Motion","Contact sensors","Leak sensors","Locks","Smoke / CO","Security","Remotes / buttons","Rechargeable electronics","Other"];
 const order = {critical:0,low:1,invalid:2,unavailable:3,unknown:4,normal:5,"no warning":6};
@@ -17,6 +17,12 @@ function el(tag, cls, text) {
 }
 function button(text, fn, cls="") {
   const b=el("button",cls,text); b.type="button"; b.addEventListener("click",fn); return b;
+}
+function chevron(expanded){
+  const icon=el("span","edit-chevron");
+  icon.setAttribute("aria-hidden","true");
+  icon.classList.toggle("expanded",expanded);
+  return icon;
 }
 function select(options,value,fn) {
   const s=el("select");
@@ -60,14 +66,14 @@ class BatteryBuddyCard extends HTMLElement {
     super();this.attachShadow({mode:"open"});
     this.group="category";this.sort="priority";this.filter="all";this.query="";this.edit=null;this.busy=false;this.display="normal";this.catalogOpen=new Set();this.catalogEdit=null;this.selectionDraft=new Map();this.selectionQuery="";this.selectionFilter="all";this.selectionGroup="category";
   }
-  setConfig(config){this.config=config;this.mode=config.mode||"overview";if(this.mode==="maintenance")this.filter="attention";if(!["overview","manager","maintenance","selection"].includes(this.mode))throw Error("Invalid Battery Buddy mode");this.render();}
+  setConfig(config){this.config=config;this.mode=config.mode||"overview";if(this.mode==="maintenance")this.filter="attention";if(!["overview","manager","maintenance","selection","guide"].includes(this.mode))throw Error("Invalid Battery Buddy mode");this.render();}
   set hass(value){this._hass=value;if(this.isConnected&&!this.data&&!this.loading&&!this.attempted)this.refresh();}
-  connectedCallback(){this.attempted=false;this.refresh();this.timer=setInterval(()=>{if(!this.edit&&!this.catalogEdit&&!this.selectionDraft.size&&!this.busy&&!this.shadowRoot.activeElement)this.refresh();},60000);}
+  connectedCallback(){if(this.mode==="guide")return;this.attempted=false;this.refresh();this.timer=setInterval(()=>{if(!this.edit&&!this.catalogEdit&&!this.selectionDraft.size&&!this.busy&&!this.shadowRoot.activeElement)this.refresh();},60000);}
   disconnectedCallback(){clearInterval(this.timer);this.layoutObserver?.disconnect();}
   getCardSize(){return 8;}
   getGridOptions(){return {columns:"full",rows:"auto",min_columns:6};}
   async refresh(){
-    if(!this._hass||this.loading||this.busy)return;
+    if(this.mode==="guide"||!this._hass||this.loading||this.busy)return;
     if(this.edit||this.catalogEdit||this.selectionDraft.size)return;
     this.loading=true;this.attempted=true;
     try{this.data=await this._hass.callWS({type:"battery_buddy/snapshot"});this.error="";}
@@ -137,7 +143,7 @@ class BatteryBuddyCard extends HTMLElement {
       if(this.selectionFilter!=="all"&&this.selectionFilter!==status)continue;
       const section=el("section","selection-section");
       const members=rows.filter(d=>selectionStatus(d)===status);
-      section.append(el("h3","",label+" · "+members.length));
+      section.append(el("h3","selection-section-heading",label+" · "+members.length));
       if(!members.length)section.append(el("p","muted","No matching devices."));
       const groups=new Map();
       for(const d of members){
@@ -229,7 +235,7 @@ class BatteryBuddyCard extends HTMLElement {
     for(const d of rows){const k=groupKey(d,this.group);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(d);}
     for(const [name,ds] of groups){
       const section=el("section","group");
-      section.append(el("h3","",name+" · "+ds.length));
+      section.append(el("h3","group-heading",name+" · "+ds.length));
       for(const d of ds)section.append(this.row(d));
       list.append(section);
     }
@@ -271,8 +277,11 @@ class BatteryBuddyCard extends HTMLElement {
     head.append(left,compact?batteryReading(d):el("strong","level",stateText(d)));item.append(head);
     if(!compact&&d.level!==null){const bar=el("div","bar");const fill=el("div","fill");fill.style.width=d.level+"%";bar.append(fill);item.append(bar);}
     const flags=el("div","flags");
-    if(!compact)flags.append(el("span","flag",d.status));
-    if(d.priority&&!compact)flags.append(el("span","flag","Priority"));
+    if(!compact){
+      const status=el("span","flag status-label "+d.status.replace(/ /g,"-"),d.status.charAt(0).toUpperCase()+d.status.slice(1));
+      flags.append(status);
+    }
+    if(d.priority&&!compact){const tag=el("span","flag priority-label","Priority");tag.title="Important device; attention items are prioritized in the default sort.";flags.append(tag);}
     if(!compact){
       if(d.invalid)flags.append(el("span","flag bad","Invalid reading"));
       if(d.missing)flags.append(el("span","flag bad","Missing battery reading"));
@@ -291,9 +300,13 @@ class BatteryBuddyCard extends HTMLElement {
       const actions=el("div","actions");
       if(this.mode==="manager"){
         actions.append(button(d.hidden?"Show on overview":"Hide from overview",()=>this.save({device:d.id,patch:{hidden:!d.hidden}})),
-          button(d.favorite?"Unpin":"Favorite",()=>this.save({device:d.id,patch:{favorite:!d.favorite}})));
+          button(d.favorite?"★ Favorited":"☆ Favorite",()=>this.save({device:d.id,patch:{favorite:!d.favorite}})));
       }
-      actions.append(button("Edit device",()=>{this.edit=d.id;this.renderList();}));
+      const expanded=this.edit===d.id;
+      const editButton=button(expanded?"Close editor":"Edit device",()=>{this.edit=expanded?null:d.id;this.renderList();},"edit-toggle");
+      editButton.setAttribute("aria-expanded",String(expanded));
+      editButton.append(chevron(expanded));
+      actions.append(editButton);
       if(this.mode==="maintenance"){
         actions.append(button("Record replacement",()=>{if(window.confirm("Record a battery replacement now for "+d.name+"?"))this.save({device:d.id,replace:true});}));
         if(d.replacement)actions.append(button("Undo last replacement",()=>{if(window.confirm("Remove the most recent replacement record?"))this.save({device:d.id,undo_replace:true});}));
@@ -355,7 +368,10 @@ class BatteryBuddyCard extends HTMLElement {
       details.append(summary);
       for(const d of devices.slice().sort((a,b)=>a.name.localeCompare(b.name))){
         const row=el("div","catalog-device"),identity=el("div","identity");
-        identity.append(button(d.name,()=>{this.catalogEdit=d.id;this.catalogOpen.add(type);this.render();},"name"),el("div","muted",[d.area,[d.manufacturer,d.model].filter(Boolean).join(" "),d.hidden?"Hidden from overview":""].filter(Boolean).join(" · ")));
+        const expanded=this.catalogEdit===d.id;
+        const editName=button(d.name,()=>{this.catalogEdit=expanded?null:d.id;this.catalogOpen.add(type);this.render();},"name catalog-edit-toggle");
+        editName.setAttribute("aria-expanded",String(expanded));editName.append(chevron(expanded));
+        identity.append(editName,el("div","muted",[d.area,[d.manufacturer,d.model].filter(Boolean).join(" "),d.hidden?"Hidden from overview":""].filter(Boolean).join(" · ")));
         const right=el("div","catalog-reading");right.append(el("strong","",batteryDescription(d)),batteryReading(d));
         row.classList.add(d.status.replace(/ /g,"-"));row.append(identity,right);details.append(row);
         if(this.catalogEdit===d.id)details.append(this.editor(d,()=>{this.catalogEdit=null;this.render();}));
@@ -364,6 +380,65 @@ class BatteryBuddyCard extends HTMLElement {
       entries.push(details);box.append(details);
     }
     box.append(el("p","muted","Click any device name to edit its battery type and quantity directly. Unknown types are never guessed."));root.append(box);
+  }
+  userGuide(root){
+    const intro=el("section","guide-intro");
+    intro.append(el("h3","","Your battery management handbook"),el("p","","Find batteries that need attention, keep your device list tidy, and record replacements without changing Home Assistant devices."));
+    root.append(intro);
+    const grid=el("div","guide-grid");
+    const block=(title,items)=>{
+      const section=el("section","guide-section");
+      section.append(el("h3","group-heading",title));
+      const list=el("dl","guide-list");
+      for(const [label,description] of items){list.append(el("dt","",label),el("dd","",description));}
+      section.append(list);grid.append(section);
+    };
+    block("1 · Overview",[
+      ["Normal / Compact","Normal shows the battery bar, details and status tags. Compact shows the name, battery icon and percentage in a tighter row."],
+      ["Summary buttons","Click Devices, Critical, Low, Stale / missing, Invalid or Favorites to filter the list. The selected button uses the theme accent. Show provides additional filters."],
+      ["Group, sort and search","Group by device type, room, floor/zone, battery type, integration or all devices. Sort by attention, battery level, name or device type. Search narrows the current list."],
+      ["★ Favorites","Mark a device as a favorite in Device Manager. Its name gains a star. Click Favorites at the top or choose Show → Favorites to see just those devices. Favorites also move ahead of other devices of the same attention/priority class in the default sort. They remain in their original groups."],
+      ["Device details","Click a device name in the Overview or Device Manager to open its Home Assistant entity details."]
+    ]);
+    block("2 · Understand battery labels",[
+      ["Critical","At or below the configured critical threshold (default 10%), or a binary low-battery warning is on. Red outline and tint indicate urgent attention; replace or recharge as appropriate."],
+      ["Low","Above critical but at or below the configured low threshold (default 25%). Plan replacement or charging."],
+      ["Normal","Valid numeric reading above the low threshold, with no higher-priority battery status. Check separate stale or other warning labels too."],
+      ["Priority","An important device, such as a lock, leak sensor or smoke/CO detector. This is independent of battery health: Normal + Priority is healthy but important; Low + Priority needs attention sooner. Priority devices needing attention are sorted first by default. Edit this designation in Device Manager."],
+      ["No warning","A binary low-battery sensor is off. This does not establish a battery percentage or guarantee a full battery."],
+      ["Invalid / unavailable / unknown","Invalid means a malformed or out-of-range reading; unavailable/unknown means battery data is missing or cannot be interpreted. Inspect the device before assuming the battery is dead."],
+      ["Missing / stale / no available state","Missing means at least one battery reading is unknown/unavailable. Stale means HA has not reported an available state within the configured interval (default 168 hours). No available state means no usable report was found. These are diagnostic clues, not proof of a dead battery."]
+    ]);
+    block("3 · Device Manager",[
+      ["Edit device / Close editor","Click once to open the inline settings, and again to close. The chevron indicates the state. Save settings applies changes; Cancel or closing discards unsaved edits."],
+      ["Device category and zone","Override automatic classification or zone grouping if needed."],
+      ["Battery type and quantity","Set the physical cell type and number of cells. Unknown types remain unknown until confirmed."],
+      ["Thresholds and priority","Global defaults apply unless overridden for a device. Critical cannot exceed low. A stale interval of zero disables that age check."],
+      ["Favorite / Hide from Overview","Favorite adds the star and Favorites filter. Hide from Overview removes the device from Overview while retaining it in Maintenance and Device Manager."]
+    ]);
+    block("4 · Maintenance",[
+      ["Battery catalog","Expand each battery type, or expand all, to see monitored devices, known cell quantities, and the number due for replacement. Hidden devices are included; unmonitored ones are excluded."],
+      ["Edit directly","Click a device name in the catalog to open its editor; click again or Cancel to close. Assign confirmed types and quantities under Unknown battery type."],
+      ["Replacement totals","Low and critical devices count toward the totals. Known quantities are summed; unknown quantities are identified separately. Missing or invalid readings alone do not count. Recharge rechargeable devices rather than assuming they need new cells."],
+      ["Record replacement","After physically replacing a battery, record the event and confirm. Undo last replacement removes the latest logged event."],
+      ["Longevity","Last replacement and average life are based on logged dates and completed replacement intervals, not a prediction. Two recorded replacements establish the first completed interval."],
+      ["Needs attention","The maintenance device list defaults to this filter. The battery catalog always includes all monitored devices, regardless of this filter."]
+    ]);
+    block("5 · Device Selection",[
+      ["Green · Monitored / shown","Included in Overview, Device Manager and Maintenance."],
+      ["Amber · Monitored / hidden","Omitted from Overview but still included in Device Manager and Maintenance."],
+      ["Red · Not monitored","Omitted from all active monitoring lists and maintenance totals. Settings and replacement history are retained."],
+      ["Search and group","Find names or entity IDs and group by device type, room, floor/zone or name. Bulk actions affect matching rows."],
+      ["Save selection","Changes are staged until saved, then devices move to the appropriate section. Discard changes cancels pending edits. Excluding priority devices asks for confirmation."],
+      ["Automatic discovery","New devices default to monitored and shown. No selection action disables a Home Assistant entity or automation."]
+    ]);
+    block("6 · Updates and troubleshooting",[
+      ["Refresh","Battery Buddy refreshes about once a minute while idle. Refresh manually when not editing. Open editors and unsaved selection changes pause automatic refresh."],
+      ["Discovery and readings","Battery Buddy uses HA battery-class entities grouped by device ID. Separate registry devices or unusual reporting may need manual classification or exclusion."],
+      ["Updates","Use Marketplace → Battery Buddy → Update; restart Home Assistant Core if prompted. Stored device preferences and replacement history are kept."],
+      ["Access","The panel requires a Home Assistant administrator. No automatic battery notifications or device-control commands are sent."]
+    ]);
+    root.append(grid,el("p","muted","Battery Buddy "+VERSION+" · User Guide"));
   }
   render(){
     if(!this.shadowRoot)return;
@@ -397,7 +472,7 @@ class BatteryBuddyCard extends HTMLElement {
       .catalog-device{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--divider-color);--meter:var(--success-color,#299764)}
       .catalog-reading{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:.83rem;text-align:right;min-width:0;max-width:48%;overflow-wrap:anywhere}
       .replacement-count{display:inline-block;margin-inline-start:12px;font-size:.83rem;color:var(--secondary-text-color)}.replacement-due{font-weight:600;color:var(--warning-color,#c78b12)}
-      .selection-list{display:grid;gap:16px;margin:16px 0}.selection-section{border:1px solid var(--divider-color);border-radius:10px;padding:12px;min-width:0}.selection-heading{font-size:.86rem;color:var(--secondary-text-color);margin:14px 0 6px}.selection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px}.selection-row{display:grid;gap:8px;padding:10px;border:1px solid var(--divider-color);border-radius:8px;min-width:0}.selection-row strong{overflow-wrap:anywhere}.selection-row select{font-size:.85rem}
+      .selection-list{display:grid;gap:16px;margin:16px 0}.selection-section{border:1px solid var(--divider-color);border-radius:10px;padding:12px;min-width:0}.selection-heading,.group-heading{font-size:1.15rem;font-weight:750;color:var(--primary-color);line-height:1.35;margin:18px 0 10px;padding:0 0 6px;border-bottom:1px solid var(--divider-color)}.group>.group-heading{margin:0 0 8px}.selection-section-heading{font-size:1.25rem;font-weight:750;line-height:1.4;margin:0 0 12px}.selection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px}.selection-row{display:grid;gap:8px;padding:10px;border:1px solid var(--divider-color);border-radius:8px;min-width:0}.selection-row strong{overflow-wrap:anywhere}.selection-row select{font-size:.85rem}
       .monitor-state[data-status=visible],.monitor-state option[data-status=visible]{--monitor-color:var(--success-color,#299764)}
       .monitor-state[data-status=hidden],.monitor-state option[data-status=hidden]{--monitor-color:var(--warning-color,#c78b12)}
       .monitor-state[data-status=excluded],.monitor-state option[data-status=excluded]{--monitor-color:var(--error-color,#dc4444)}
@@ -411,17 +486,21 @@ class BatteryBuddyCard extends HTMLElement {
       .level{color:var(--meter);font-size:1.12rem;white-space:nowrap}.muted{color:var(--secondary-text-color);font-size:.82rem;overflow-wrap:anywhere}
       .bar{height:6px;background:var(--divider-color);border-radius:6px;margin-top:8px;overflow:hidden}.fill{height:100%;background:var(--meter)}
       .flags{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}.flag{font-size:.73rem;border:1px solid var(--divider-color);padding:2px 6px;border-radius:6px}.bad,.error{color:var(--error-color,#dc4444)}
+      .edit-toggle,.catalog-edit-toggle{display:inline-flex;align-items:center;gap:8px}.edit-chevron{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 3px 4px;flex:none}.edit-chevron.expanded{transform:rotate(225deg);margin-bottom:-3px}
+      .status-label.critical,.status-label.invalid{color:var(--error-color,#dc4444)}.status-label.low{color:var(--warning-color,#c78b12)}.status-label.normal{color:var(--success-color,#299764)}.priority-label{color:var(--primary-color)}
+      .guide-intro{margin-bottom:18px;max-width:900px}.guide-intro h3{font-size:1.3rem}.guide-intro p{line-height:1.6;color:var(--secondary-text-color)}.guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;align-items:start;margin-bottom:18px}.guide-section{border:1px solid var(--divider-color);border-radius:12px;padding:16px;min-width:0}.guide-section .group-heading{margin-top:0}.guide-list{margin:0}.guide-list dt{font-weight:700;margin:12px 0 4px;line-height:1.4}.guide-list dd{margin:0 0 12px;color:var(--secondary-text-color);line-height:1.55;font-size:.95rem}.guide-list dd:last-child{margin-bottom:0}
       .actions{margin-top:8px}.actions button{font-size:.82rem}.editor{border-top:1px solid var(--divider-color);padding-top:8px}
       @media(max-width:480px){ha-card{padding:10px}.controls{grid-template-columns:1fr 1fr}.groups{grid-template-columns:1fr}.device-head{flex-wrap:nowrap}.catalog-device{gap:6px}.reading{gap:3px}.battery-icon{width:24px}.catalog-type summary .muted{margin-inline-start:6px}}
     `;root.append(css);
     const card=el("ha-card"),header=el("div","header");
-    header.append(el("h2","",this.mode==="manager"?"Device Manager":this.mode==="maintenance"?"Maintenance":this.mode==="selection"?"Device Selection":"Battery Buddy"),button("Refresh",()=>this.refresh()));card.append(header);root.append(card);
+    header.append(el("h2","",this.mode==="manager"?"Device Manager":this.mode==="maintenance"?"Maintenance":this.mode==="selection"?"Device Selection":this.mode==="guide"?"User Guide":"Battery Buddy"),...(this.mode==="guide"?[]:[button("Refresh",()=>this.refresh())]));card.append(header);root.append(card);
+    if(this.mode==="guide"){this.userGuide(card);return;}
     if(this.error)card.append(el("p","error",this.error+" — verify integration setup and administrator access."));
     if(!this.data){card.append(el("p","muted","Connecting to Battery Buddy…"));return;}
     if(this.mode==="selection"){this.selectionPanel(card);card.append(el("p","muted","Battery Buddy "+VERSION));return;}
     const rows=this.data.devices.filter(d=>monitored(d)&&(this.mode!=="overview"||!d.hidden));
     const summary=el("div","summary");
-    const stats=[["Devices",rows.length,"all"],["Critical",rows.filter(d=>d.status==="critical").length,"critical"],["Low",rows.filter(d=>d.status==="low").length,"low"],["Stale / missing",rows.filter(d=>d.stale||d.offline||d.missing).length,"stale"],["Invalid",rows.filter(d=>d.invalid).length,"invalid"]];
+    const stats=[["Devices",rows.length,"all"],["Critical",rows.filter(d=>d.status==="critical").length,"critical"],["Low",rows.filter(d=>d.status==="low").length,"low"],["Stale / missing",rows.filter(d=>d.stale||d.offline||d.missing).length,"stale"],["Invalid",rows.filter(d=>d.invalid).length,"invalid"],["Favorites",rows.filter(d=>d.favorite).length,"favorite"]];
     for(const [label,num,filter] of stats){const b=button("",()=>this.setFilter(filter),"stat");b.dataset.filter=filter;b.setAttribute("aria-pressed",String(this.filter===filter));b.append(el("strong","",num),el("span","",label));summary.append(b);}
     if(this.mode==="overview")this.displayControls(card);
     card.append(summary);
@@ -454,7 +533,7 @@ class BatteryBuddyPanel extends HTMLElement {
     this.tabs=el("nav","tabs");this.tabs.setAttribute("aria-label","Battery Buddy views");
     this.main=el("main");root.append(style,top,this.tabs,this.main);
     this.cards=new Map();
-    for(const [mode,label] of [["overview","Overview"],["manager","Device Manager"],["maintenance","Maintenance"],["selection","Device Selection"]]){
+    for(const [mode,label] of [["overview","Overview"],["manager","Device Manager"],["maintenance","Maintenance"],["selection","Device Selection"],["guide","User Guide"]]){
       const b=button(label,()=>this.switchMode(mode));
       b.dataset.mode=mode;this.tabs.append(b);
     }

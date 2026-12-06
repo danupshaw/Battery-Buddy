@@ -26,6 +26,11 @@
 - Three-state device selection, saved status sections and grouping by device type, room, floor/zone or name.
 - Preserve maintenance catalog and existing history; backwards-compatible selection API.
 
+## 0.3.3 — Usability and in-app help
+- Prominent group headings, reversible editors and clear chevrons.
+- Favorites summary shortcut and clearer status labels.
+- Structured User Guide tab, available without a snapshot.
+
 ## 1.0.0 — Validated production baseline
 - Complete TESTING.md on the target installation; correct edge cases and model classification.
 - Expand verified battery-type library for installed device models and optionally integrate Battery Notes.

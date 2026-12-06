@@ -65,3 +65,12 @@ Do not deliberately disable safety-critical devices for testing.
 - [ ] Device Selection dropdowns use green for shown, amber for hidden and red for excluded; change each option before saving, discard, save, use bulk actions, reload and verify colors stay synchronized.
 - [ ] Verify the closed select color on desktop, iOS and Android, in light/dark themes. Native open option-menu styling is browser dependent.
 - [ ] Verify the primary PNG has transparent corners and appears in the repository README, panel header and Home Assistant integration branding. The alternate icons and all monitoring behavior remain unchanged.
+
+## v0.3.3 checks
+
+- [ ] Group titles are larger and use the theme accent in Overview, Device Manager, Maintenance lists and Device Selection; check mobile and desktop in light/dark themes.
+- [ ] Edit device toggles the same editor open and closed with an accessible expanded state and chevron. Cancel and Save still close it; closing without saving discards changes.
+- [ ] Clicking a catalog device name twice opens then closes its editor without closing the battery group.
+- [ ] Favorites summary count matches the current view; pressing it filters to favorites and synchronizes with Show. Marking/unmarking favorites and their stars still works.
+- [ ] User Guide is the last tab; all six structured sections are readable without a working snapshot API. Check mobile layout and no background refresh timer on the guide.
+- [ ] Verify prior compact/normal views, selections, icon assets and maintenance behavior remain intact.
