@@ -1,7 +1,7 @@
 {
   "domain": "battery_buddy",
   "name": "Battery Buddy",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "documentation": "https://github.com/danupshaw/Battery-Buddy",
   "dependencies": [
     "http",

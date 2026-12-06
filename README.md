@@ -1,10 +1,10 @@
 # Battery Buddy
 
-<img src="assets/icon.webp" alt="Battery Buddy fox mascot" width="128" />
+<img src="assets/icon.png" alt="Battery Buddy fox mascot" width="128" />
 
 [Outline icon](assets/icon-outline.webp) · [Retro icon](assets/icon-retro.webp)
 
-A local Home Assistant battery control center. **0.3.1 Marketplace preview — visible display buttons, active summary filters and grouped device selection.**
+A local Home Assistant battery control center. **0.3.2 Marketplace preview — color-coded monitoring states and transparent fox icon.**
 
 ## Four views
 
@@ -12,7 +12,7 @@ A local Home Assistant battery control center. **0.3.1 Marketplace preview — v
 - **Device Manager:** All monitored devices, including those hidden on Overview. Persist visibility, favorites, priority, category/zone overrides, physical battery type/quantity, thresholds and report-age overrides. Global defaults: critical ≤10%, low ≤25%, stale report ≥168 hours (configurable; 0 disables age checks).
 - **Maintenance:** Expandable catalog of monitored devices by physical battery type (including hidden/healthy devices and unknown types), per-type replacement counts and direct editing; replacement recording, undo, elapsed time since replacement and average completed replacement intervals. No purchase list or stock tracking.
 
-- **Device Selection:** All discovered devices selected by default. Choose shown on Overview, hidden but monitored, or not monitored for every discovered device. Search and group by device type, room, floor/zone or name; use bulk actions or individual controls. Saved changes move devices into their corresponding sections. Excluded devices are omitted from all active views and replacement counts; history is retained and new devices default to selected. This never disables a Home Assistant entity or its automations. Priority-device exclusions require confirmation.
+- **Device Selection:** All discovered devices selected by default. Choose shown on Overview, hidden but monitored, or not monitored for every discovered device. Search and group by device type, room, floor/zone or name; use bulk actions or individual controls. Saved changes move devices into their corresponding sections. The dropdowns use green for shown, amber for hidden and red for excluded; colors follow the current selection before saving. Excluded devices are omitted from all active views and replacement counts; history is retained and new devices default to selected. This never disables a Home Assistant entity or its automations. Priority-device exclusions require confirmation.
 
 Replacement totals include monitored devices at or below the configured low/critical thresholds or with a binary low-battery warning, counting known cells and separately identifying unknown quantities. Invalid or missing readings alone do not imply replacement. Hidden-from-Overview devices remain monitored unless explicitly deselected.
 
@@ -31,7 +31,7 @@ The integration and its entire frontend are packaged together. After installatio
 <!-- ha-marketplace:exclude-start -->
 [Open Battery Buddy in Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
 
-The native Marketplace requires a public GitHub repository. This repository is public and v0.2.0 has been installed successfully; the v0.3.1 changes await live validation. No public catalog submission is needed to add a public custom repository by link.
+The native Marketplace requires a public GitHub repository. This repository is public and v0.2.0 has been installed successfully; the v0.3.2 changes await live validation. No public catalog submission is needed to add a public custom repository by link.
 <!-- ha-marketplace:exclude-end -->
 
 1. Open Settings > Marketplace, add Battery Buddy as a custom Integration repository if prompted, and select Install.

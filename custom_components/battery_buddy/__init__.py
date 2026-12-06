@@ -11,7 +11,7 @@ from homeassistant.helpers.storage import Store
 from .model import classify, category, BATTERY_LIBRARY, SAFETY
 
 DOMAIN = "battery_buddy"
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 PANEL_PATH = "battery-buddy"
 STATIC_URL = f"/battery_buddy_static/{VERSION}/battery-buddy.js"
 DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168}
@@ -234,7 +234,7 @@ async def async_setup_entry(hass, entry):
         path = Path(__file__).parent / "frontend" / "battery-buddy.js"
         await hass.http.async_register_static_paths([
             StaticPathConfig(STATIC_URL, str(path), cache_headers=False),
-            StaticPathConfig(f"/battery_buddy_static/{VERSION}/icon.webp", str(path.parent / "icon.webp"), cache_headers=False)
+            StaticPathConfig(f"/battery_buddy_static/{VERSION}/icon.png", str(path.parent / "icon.png"), cache_headers=False)
         ])
         runtime["static_registered"] = True
     await panel_custom.async_register_panel(

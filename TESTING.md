@@ -59,3 +59,9 @@ Do not deliberately disable safety-critical devices for testing.
 - [ ] Group each section by device type, room, floor/zone and name; search and bulk actions affect matching rows only. Excluded devices can be restored as shown or hidden.
 - [ ] Verify hidden devices remain in Maintenance and excluded devices do not. No history or HA entity settings are lost. Older Boolean selection API requests still work.
 - [ ] Recheck maintenance catalog editors and all installed icon assets.
+
+## v0.3.2 checks
+
+- [ ] Device Selection dropdowns use green for shown, amber for hidden and red for excluded; change each option before saving, discard, save, use bulk actions, reload and verify colors stay synchronized.
+- [ ] Verify the closed select color on desktop, iOS and Android, in light/dark themes. Native open option-menu styling is browser dependent.
+- [ ] Verify the primary PNG has transparent corners and appears in the repository README, panel header and Home Assistant integration branding. The alternate icons and all monitoring behavior remain unchanged.

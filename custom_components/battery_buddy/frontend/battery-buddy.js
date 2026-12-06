@@ -1,5 +1,5 @@
-/* Battery Buddy 0.3.1 — local Home Assistant sidebar panel */
-const VERSION = "0.3.1";
+/* Battery Buddy 0.3.2 — local Home Assistant sidebar panel */
+const VERSION = "0.3.2";
 const GROUPS = [["category","Device / sensor type"],["area","Room / area"],["zone","Floor / zone"],["battery_type","Battery type"],["platform","Integration"],["none","All devices"]];
 const CATEGORIES = ["Climate","Motion","Contact sensors","Leak sensors","Locks","Smoke / CO","Security","Remotes / buttons","Rechargeable electronics","Other"];
 const order = {critical:0,low:1,invalid:2,unavailable:3,unknown:4,normal:5,"no warning":6};
@@ -109,7 +109,15 @@ class BatteryBuddyCard extends HTMLElement {
     const row=el("div","selection-row");
     const details=el("div","identity");
     details.append(el("strong","",d.name),el("div","muted",[d.area,d.category,d.model,d.priority?"Priority":""].filter(Boolean).join(" · ")),el("div","muted",[(d.entity_id||""),...(d.readings||[]).map(r=>r.entity_id).filter(id=>id!==d.entity_id)].filter(Boolean).join(" · ")));
-    const state=select(SELECTION_STATES,this.selectionValue(d),v=>{this.setSelected(d,v);this.updateSelectionSummary();pending.textContent=this.selectionDraft.has(d.id)?"Pending save":"";});
+    const state=select(SELECTION_STATES,this.selectionValue(d),v=>{
+      this.setSelected(d,v);
+      state.dataset.status=this.selectionValue(d);
+      this.updateSelectionSummary();
+      pending.textContent=this.selectionDraft.has(d.id)?"Pending save":"";
+    });
+    state.className="monitor-state";
+    state.dataset.status=this.selectionValue(d);
+    for(const option of state.options)option.dataset.status=option.value;
     state.disabled=this.busy;state.setAttribute("aria-label","Monitoring and visibility for "+d.name);
     const pending=el("span","muted",this.selectionDraft.has(d.id)?"Pending save":"");
     row.append(details,state,pending);return row;
@@ -389,7 +397,12 @@ class BatteryBuddyCard extends HTMLElement {
       .catalog-device{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--divider-color);--meter:var(--success-color,#299764)}
       .catalog-reading{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:.83rem;text-align:right;min-width:0;max-width:48%;overflow-wrap:anywhere}
       .replacement-count{display:inline-block;margin-inline-start:12px;font-size:.83rem;color:var(--secondary-text-color)}.replacement-due{font-weight:600;color:var(--warning-color,#c78b12)}
-      .selection-list{display:grid;gap:16px;margin:16px 0}.selection-section{border:1px solid var(--divider-color);border-radius:10px;padding:12px;min-width:0}.selection-heading{font-size:.86rem;color:var(--secondary-text-color);margin:14px 0 6px}.selection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px}.selection-row{display:grid;gap:8px;padding:10px;border:1px solid var(--divider-color);border-radius:8px;min-width:0}.selection-row strong{overflow-wrap:anywhere}.selection-row select{font-size:.85rem}.selection-row>span:empty{display:none}.selection-count{margin:8px 0}.selection-save:disabled{opacity:.45;cursor:default}
+      .selection-list{display:grid;gap:16px;margin:16px 0}.selection-section{border:1px solid var(--divider-color);border-radius:10px;padding:12px;min-width:0}.selection-heading{font-size:.86rem;color:var(--secondary-text-color);margin:14px 0 6px}.selection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px}.selection-row{display:grid;gap:8px;padding:10px;border:1px solid var(--divider-color);border-radius:8px;min-width:0}.selection-row strong{overflow-wrap:anywhere}.selection-row select{font-size:.85rem}
+      .monitor-state[data-status=visible],.monitor-state option[data-status=visible]{--monitor-color:var(--success-color,#299764)}
+      .monitor-state[data-status=hidden],.monitor-state option[data-status=hidden]{--monitor-color:var(--warning-color,#c78b12)}
+      .monitor-state[data-status=excluded],.monitor-state option[data-status=excluded]{--monitor-color:var(--error-color,#dc4444)}
+      .selection-row .monitor-state{color:var(--monitor-color);border-color:var(--monitor-color);font-weight:600;background:color-mix(in srgb,var(--monitor-color) 8%,var(--card-background-color,var(--ha-card-background)))}
+      .monitor-state option{color:var(--monitor-color);background:var(--card-background-color,var(--ha-card-background))}.selection-row>span:empty{display:none}.selection-count{margin:8px 0}.selection-save:disabled{opacity:.45;cursor:default}
       .catalog-reading .reading{max-width:none}.catalog-reading .level{font-size:.9rem}
       .group,.settings{border:1px solid var(--divider-color);border-radius:12px;padding:12px;min-width:0}.settings{margin:12px 0}
       .device{padding:10px 0;border-bottom:1px solid var(--divider-color);--meter:var(--success-color,#299764)}.device:last-child{border:0}.device.compact{padding:2px 0}.device.compact.critical{padding:2px 5px;margin:2px 0}
@@ -437,7 +450,7 @@ class BatteryBuddyPanel extends HTMLElement {
       @media(max-width:600px){main{padding:8px}.tabs{padding:8px;gap:4px}.tabs button{padding:8px;flex:1}}
     `;
     const top=el("header","top");this.menu=document.createElement("ha-menu-button");
-    const logo=el("img","brand-icon");logo.src="/battery_buddy_static/"+VERSION+"/icon.webp";logo.alt="";top.append(this.menu,logo,el("span","title","Battery Buddy"));
+    const logo=el("img","brand-icon");logo.src="/battery_buddy_static/"+VERSION+"/icon.png";logo.alt="";top.append(this.menu,logo,el("span","title","Battery Buddy"));
     this.tabs=el("nav","tabs");this.tabs.setAttribute("aria-label","Battery Buddy views");
     this.main=el("main");root.append(style,top,this.tabs,this.main);
     this.cards=new Map();
