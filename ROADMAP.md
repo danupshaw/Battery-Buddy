@@ -31,6 +31,12 @@
 - Favorites summary shortcut and clearer status labels.
 - Structured User Guide tab, available without a snapshot.
 
+## 0.4.0 — Automatic maintenance
+- Remove repeated Maintenance device list; retain editable battery catalog and add summary, recent replacement estimates and longevity by current battery type.
+- Background HA sampling and conservative low-to-high detection with separate confirmation, eligibility checks, cooldown and persistent estimated events.
+- Remove manual logging buttons; retain legacy history and support dismissing a mistaken estimate.
+- Unit-tested detector; live integration and device reporting validation pending.
+
 ## 1.0.0 — Validated production baseline
 - Complete TESTING.md on the target installation; correct edge cases and model classification.
 - Expand verified battery-type library for installed device models and optionally integrate Battery Notes.

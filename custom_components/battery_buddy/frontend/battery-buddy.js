@@ -1,5 +1,5 @@
-/* Battery Buddy 0.3.3 — local Home Assistant sidebar panel */
-const VERSION = "0.3.3";
+/* Battery Buddy 0.4.0 — local Home Assistant sidebar panel */
+const VERSION = "0.4.0";
 const GROUPS = [["category","Device / sensor type"],["area","Room / area"],["zone","Floor / zone"],["battery_type","Battery type"],["platform","Integration"],["none","All devices"]];
 const CATEGORIES = ["Climate","Motion","Contact sensors","Leak sensors","Locks","Smoke / CO","Security","Remotes / buttons","Rechargeable electronics","Other"];
 const order = {critical:0,low:1,invalid:2,unavailable:3,unknown:4,normal:5,"no warning":6};
@@ -7,7 +7,8 @@ const needs = d => d.priority && (d.status==="critical" || d.status==="low" || d
 const monitored = d => d.monitored !== false;
 const selectionStatus = d => !monitored(d)?"excluded":d.hidden?"hidden":"visible";
 const SELECTION_STATES = [["visible","Monitored · shown on Overview"],["hidden","Monitored · hidden from Overview"],["excluded","Not monitored"]];
-const replacementDue = d => monitored(d) && (d.status==="critical" || d.status==="low");
+const rechargeable = d => d.category==="Rechargeable electronics" || d.charging_capable===true;
+const replacementDue = d => monitored(d) && !rechargeable(d) && (d.status==="critical" || d.status==="low");
 const attention = d => !["normal","no warning"].includes(d.status) || d.stale || d.offline || d.invalid || d.missing;
 function el(tag, cls, text) {
   const node = document.createElement(tag);
@@ -66,7 +67,7 @@ class BatteryBuddyCard extends HTMLElement {
     super();this.attachShadow({mode:"open"});
     this.group="category";this.sort="priority";this.filter="all";this.query="";this.edit=null;this.busy=false;this.display="normal";this.catalogOpen=new Set();this.catalogEdit=null;this.selectionDraft=new Map();this.selectionQuery="";this.selectionFilter="all";this.selectionGroup="category";
   }
-  setConfig(config){this.config=config;this.mode=config.mode||"overview";if(this.mode==="maintenance")this.filter="attention";if(!["overview","manager","maintenance","selection","guide"].includes(this.mode))throw Error("Invalid Battery Buddy mode");this.render();}
+  setConfig(config){this.config=config;this.mode=config.mode||"overview";if(!["overview","manager","maintenance","selection","guide"].includes(this.mode))throw Error("Invalid Battery Buddy mode");this.render();}
   set hass(value){this._hass=value;if(this.isConnected&&!this.data&&!this.loading&&!this.attempted)this.refresh();}
   connectedCallback(){if(this.mode==="guide")return;this.attempted=false;this.refresh();this.timer=setInterval(()=>{if(!this.edit&&!this.catalogEdit&&!this.selectionDraft.size&&!this.busy&&!this.shadowRoot.activeElement)this.refresh();},60000);}
   disconnectedCallback(){clearInterval(this.timer);this.layoutObserver?.disconnect();}
@@ -294,7 +295,7 @@ class BatteryBuddyCard extends HTMLElement {
     }
     if(flags.childElementCount)item.append(flags);
     if(this.mode!=="overview"){
-      const detail=el("div","muted",[(d.manufacturer||"")+" "+(d.model||""),"Last HA report: "+date(d.last_report),"Last replaced: "+date(d.replacement),
+      const detail=el("div","muted",[(d.manufacturer||"")+" "+(d.model||""),"Last HA report: "+date(d.last_report),(d.replacement_events?.at(-1)?.estimated?"Last estimated replacement: ":"Last recorded replacement: ")+date(d.replacement),
         d.average_life_days===null?"Longevity: not enough replacements":"Average life: "+Math.round(d.average_life_days)+" days ("+d.completed_cycles+" completed cycles)"].filter(v=>v.trim()).join(" · "));
       item.append(detail);
       const actions=el("div","actions");
@@ -307,10 +308,6 @@ class BatteryBuddyCard extends HTMLElement {
       editButton.setAttribute("aria-expanded",String(expanded));
       editButton.append(chevron(expanded));
       actions.append(editButton);
-      if(this.mode==="maintenance"){
-        actions.append(button("Record replacement",()=>{if(window.confirm("Record a battery replacement now for "+d.name+"?"))this.save({device:d.id,replace:true});}));
-        if(d.replacement)actions.append(button("Undo last replacement",()=>{if(window.confirm("Remove the most recent replacement record?"))this.save({device:d.id,undo_replace:true});}));
-      }
       item.append(actions);
       if(this.edit===d.id)item.append(this.editor(d));
     }
@@ -343,6 +340,59 @@ class BatteryBuddyCard extends HTMLElement {
     controls.append(button("Save defaults",()=>this.save({defaults:{low:Number(low.value),critical:Number(crit.value),stale_hours:Number(stale.value)}})));
     box.append(controls,el("p","muted","Hidden devices stay in the inventory. Global thresholds apply unless overridden. Stale HA reports are advisory, not proof of a dead battery."));root.append(box);
   }
+  maintenance(root){
+    const rows=this.data.devices.filter(monitored);
+    const events=rows.flatMap(d=>(d.replacement_events||[]).map(event=>({...event,device:d}))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+    const month=new Date();month.setDate(1);month.setHours(0,0,0,0);
+    const recentCount=events.filter(e=>e.estimated&&Date.parse(e.at)>=month.getTime()).length;
+    const types=new Set(rows.map(d=>d.battery_type).filter(Boolean));
+    const due=rows.filter(replacementDue);
+    const summary=el("div","summary maintenance-summary");
+    for(const [label,value] of [["Devices needing attention",rows.filter(attention).length],["Known battery types",types.size],["Devices due for replacement",due.length],["Estimated replacements this month",recentCount]]){
+      const stat=el("div","stat maintenance-stat");stat.append(el("strong","",value),el("span","",label));summary.append(stat);
+    }
+    root.append(summary);
+    this.catalog(root);
+    const history=el("section","settings");history.append(el("h3","group-heading","Recently detected replacements"));
+    history.append(el("p","muted","Automatic detection runs every five minutes in Home Assistant, even when this panel is closed. Estimates are based on battery reports, not proof of a physical replacement."));
+    history.append(el("p","muted",rows.filter(d=>d.auto_replacement_eligible).length+" of "+rows.length+" monitored devices are eligible for automatic detection. Known replaceable battery type and one numeric battery sensor are required. Rechargeable devices, ambiguous sensors and unknown types are skipped."));
+    if(!events.length)history.append(el("p","muted","No replacements recorded yet. Battery Buddy will add estimates after it observes and confirms a qualifying increase."));
+    for(const event of events.slice(0,20)){
+      const row=el("div","history-row"),identity=el("div","identity");
+      identity.append(el("strong","",event.device.name),el("div","muted",[event.estimated?"Estimated replacement":"Previously recorded replacement",date(event.at),event.estimated?event.before+"% → "+event.after+"%":"",event.device.battery_type||"Unknown type"].filter(Boolean).join(" · ")));
+      row.append(identity);
+      if(event.estimated){
+        const dismiss=button("Dismiss estimate",()=>{if(window.confirm("Remove this estimated replacement for "+event.device.name+"?"))this.save({device:event.device.id,dismiss_estimate:event.at});});
+        dismiss.disabled=this.busy;row.append(dismiss);
+      }
+      history.append(row);
+    }
+    if(events.length>20)history.append(el("p","muted","Showing the most recent 20 of "+events.length+" recorded events. Earlier events are retained for longevity calculations."));
+    root.append(history);
+    const longevity=el("section","settings");longevity.append(el("h3","group-heading","Battery longevity"));
+    longevity.append(el("p","muted","Average observed time between recorded replacements. At least two events per device are needed. Estimates and older manual records are included; not a prediction of remaining life."));
+    const completed=rows.filter(d=>d.completed_cycles>0&&Number.isFinite(d.average_life_days));
+    if(!completed.length)longevity.append(el("p","muted","Not enough replacement history yet. The first complete interval becomes available after two recorded events for the same device."));
+    else{
+      const byType=new Map();
+      for(const d of completed){
+        const key=d.battery_type||"Unknown type";
+        const type=byType.get(key)||{days:0,cycles:0,devices:[]};
+        type.days+=d.average_life_days*d.completed_cycles;type.cycles+=d.completed_cycles;type.devices.push(d);byType.set(key,type);
+      }
+      for(const [type,entry] of [...byType].sort((a,b)=>a[0].localeCompare(b[0]))){
+        const details=el("details","catalog-type"),heading=el("summary");
+        heading.append(el("strong","",type),el("span","muted",Math.round(entry.days/entry.cycles)+" days average · "+entry.cycles+" completed intervals · "+entry.devices.length+" devices"));
+        details.append(heading);
+        for(const d of entry.devices.sort((a,b)=>a.name.localeCompare(b.name))){
+          const row=el("div","history-row");row.append(el("strong","",d.name),el("span","muted",Math.round(d.average_life_days)+" days · "+d.completed_cycles+" intervals"));details.append(row);
+        }
+        longevity.append(details);
+      }
+      longevity.append(el("p","muted","Grouped by the device's current battery type; historical battery chemistry is not inferred."));
+    }
+    root.append(longevity);
+  }
   catalog(root){
     const box=el("section","settings catalog");box.append(el("h3","","Battery types used in your home"));
     const types=new Map();
@@ -356,7 +406,7 @@ class BatteryBuddyCard extends HTMLElement {
     const entries=[];
     actions.append(button("Expand all devices",()=>{for(const entry of entries){entry.open=true;this.catalogOpen.add(entry.dataset.type);}}),
       button("Collapse all",()=>{for(const entry of entries){entry.open=false;this.catalogOpen.delete(entry.dataset.type);}}));
-    box.append(el("p","muted","Complete reference for monitored devices, including hidden and healthy ones. Replacement totals use configured low/critical thresholds; missing or invalid readings alone do not count."),actions);
+    box.append(el("p","muted","Complete reference for monitored devices, including hidden and healthy ones. Replacement totals use configured low/critical thresholds; missing or invalid readings alone do not count. Identified rechargeable devices are excluded from replacement totals; recharge them as needed."),actions);
     for(const [type,devices] of [...types].sort((a,b)=>a[0]==="Unknown battery type"?1:b[0]==="Unknown battery type"?-1:a[0].localeCompare(b[0]))){
       const known=devices.reduce((sum,d)=>sum+(d.quantity||0),0),unknown=devices.filter(d=>!d.quantity).length;
       const due=replacementSummary(devices);
@@ -383,7 +433,7 @@ class BatteryBuddyCard extends HTMLElement {
   }
   userGuide(root){
     const intro=el("section","guide-intro");
-    intro.append(el("h3","","Your battery management handbook"),el("p","","Find batteries that need attention, keep your device list tidy, and record replacements without changing Home Assistant devices."));
+    intro.append(el("h3","","Your battery management handbook"),el("p","","Find batteries that need attention, keep your device list tidy, and track estimated replacements without changing Home Assistant devices."));
     root.append(intro);
     const grid=el("div","guide-grid");
     const block=(title,items)=>{
@@ -419,10 +469,12 @@ class BatteryBuddyCard extends HTMLElement {
     block("4 · Maintenance",[
       ["Battery catalog","Expand each battery type, or expand all, to see monitored devices, known cell quantities, and the number due for replacement. Hidden devices are included; unmonitored ones are excluded."],
       ["Edit directly","Click a device name in the catalog to open its editor; click again or Cancel to close. Assign confirmed types and quantities under Unknown battery type."],
-      ["Replacement totals","Low and critical devices count toward the totals. Known quantities are summed; unknown quantities are identified separately. Missing or invalid readings alone do not count. Recharge rechargeable devices rather than assuming they need new cells."],
-      ["Record replacement","After physically replacing a battery, record the event and confirm. Undo last replacement removes the latest logged event."],
-      ["Longevity","Last replacement and average life are based on logged dates and completed replacement intervals, not a prediction. Two recorded replacements establish the first completed interval."],
-      ["Needs attention","The maintenance device list defaults to this filter. The battery catalog always includes all monitored devices, regardless of this filter."]
+      ["Replacement totals","Low and critical monitored devices count toward totals, except identified rechargeable devices. Known quantities are summed; unknown quantities are identified separately. Missing or invalid readings alone do not count. Recharge rechargeable devices as appropriate."],
+      ["Automatic replacement estimates","A valid reading of 25% or less followed by a reading of at least 90% and a rise of at least 50 points is a candidate. A separate high report at least one minute later must confirm it within 14 days. Detection runs in Home Assistant every five minutes; no manual logging is needed."],
+      ["Detection eligibility","Monitored devices with known replaceable cell types and exactly one numeric battery sensor are eligible. Rechargeable devices, unknown types and binary-only devices are skipped. Invalid or unavailable samples reset the baseline. Detection begins with a fresh baseline after each restart; brief or offline transitions may be missed."],
+      ["Recent estimates","View the recent history, including legacy manual records. Use Dismiss estimate only if an automatic estimate was incorrect; it removes that estimate from history and averages."],
+      ["Longevity","Average observed life is based on recorded or estimated replacement intervals, not a prediction. Two events establish the first completed interval. The summary groups completed intervals by the current battery type."],
+      ["Needs attention","Use the Overview or Device Manager filters to investigate individual device problems. Maintenance is focused on the battery catalog, recent estimates and longevity, without repeating the device listing."]
     ]);
     block("5 · Device Selection",[
       ["Green · Monitored / shown","Included in Overview, Device Manager and Maintenance."],
@@ -456,6 +508,7 @@ class BatteryBuddyCard extends HTMLElement {
       input,select{width:100%;min-width:0}input[type=checkbox]{width:20px;min-height:20px}
       .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px;margin:10px 0}
       .stat{padding:10px;border-radius:10px;border:1px solid var(--divider-color);display:grid;gap:4px;text-align:center}.stat strong{font-size:1.4rem}
+      .maintenance-stat{color:var(--primary-text-color)}.maintenance-stat span{font-size:.85rem;color:var(--secondary-text-color)}.history-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--divider-color);padding:10px 0}.history-row button{font-size:.8rem;min-height:34px}.history-row .identity{min-width:180px}
       .stat[aria-pressed=true],.display-button[aria-pressed=true]{border-color:var(--primary-color);color:var(--primary-color);font-weight:600;background:color-mix(in srgb,var(--primary-color) 9%,var(--card-background-color,var(--ha-card-background)));box-shadow:inset 0 0 0 1px var(--primary-color)}
       .display-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.display-options{display:flex;gap:6px;flex-wrap:wrap}.display-button{min-height:40px;padding:8px 14px}
       .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));grid-auto-rows:8px;grid-auto-flow:row dense;align-items:start;column-gap:12px;row-gap:0;margin-top:12px}
@@ -498,6 +551,7 @@ class BatteryBuddyCard extends HTMLElement {
     if(this.error)card.append(el("p","error",this.error+" — verify integration setup and administrator access."));
     if(!this.data){card.append(el("p","muted","Connecting to Battery Buddy…"));return;}
     if(this.mode==="selection"){this.selectionPanel(card);card.append(el("p","muted","Battery Buddy "+VERSION));return;}
+    if(this.mode==="maintenance"){this.maintenance(card);card.append(el("p","muted","Battery Buddy "+VERSION+" · automatic refresh every minute while idle"));return;}
     const rows=this.data.devices.filter(d=>monitored(d)&&(this.mode!=="overview"||!d.hidden));
     const summary=el("div","summary");
     const stats=[["Devices",rows.length,"all"],["Critical",rows.filter(d=>d.status==="critical").length,"critical"],["Low",rows.filter(d=>d.status==="low").length,"low"],["Stale / missing",rows.filter(d=>d.stale||d.offline||d.missing).length,"stale"],["Invalid",rows.filter(d=>d.invalid).length,"invalid"],["Favorites",rows.filter(d=>d.favorite).length,"favorite"]];
@@ -505,7 +559,6 @@ class BatteryBuddyCard extends HTMLElement {
     if(this.mode==="overview")this.displayControls(card);
     card.append(summary);
     if(this.mode==="manager")this.globalSettings(card);
-    if(this.mode==="maintenance")this.catalog(card);
     if(this.mode==="overview")card.append(el("p","muted","Switch grouping here without leaving the overview. Hidden devices: "+this.data.devices.filter(d=>monitored(d)&&d.hidden).length+". Excluded from monitoring: "+this.data.devices.filter(d=>!monitored(d)).length+"."));
     this.controls(card);card.append(el("div","groups"));this.renderList();
     card.append(el("p","muted","Battery Buddy "+VERSION+" · automatic refresh every minute while idle"));

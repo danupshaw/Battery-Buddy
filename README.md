@@ -6,7 +6,7 @@
 
 Battery Buddy brings your battery-powered devices together in one place. See which batteries need attention, find the right replacement cells, and keep track of the devices that matter to you — without maintaining lists of entities or editing dashboard YAML.
 
-**Current version: 0.3.3 · Marketplace preview**
+**Current version: 0.4.0 · Marketplace preview**
 
 <!-- ha-marketplace:exclude-start -->
 [Open Battery Buddy in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
@@ -20,7 +20,7 @@ Battery Buddy brings your battery-powered devices together in one place. See whi
 - **Know which batteries you need.** Browse a catalog of physical battery types, cell quantities and devices due for replacement.
 - **Keep important devices visible.** Mark favorites and prioritize important devices such as locks and leak detectors.
 - **Reduce clutter.** Hide devices from Overview or exclude them from monitoring without changing Home Assistant itself.
-- **Track battery life.** Record replacements and review completed replacement intervals.
+- **Track battery life.** Automatically estimate replacements from battery reports and review completed replacement intervals.
 - **Find help in the app.** The built-in User Guide explains each view, setting and status label.
 
 Designed for desktop, tablet and mobile, with support for Home Assistant's light and dark themes.
@@ -31,7 +31,7 @@ Designed for desktop, tablet and mobile, with support for Home Assistant's light
 | --- | --- |
 | **Overview** | Your everyday battery dashboard. Switch between Normal and Compact views, group devices and use summary buttons to filter. |
 | **Device Manager** | Configure battery types, quantities, favorites, priority, thresholds, categories and zones. |
-| **Maintenance** | Expand battery-type groups, see replacement quantities, edit catalog entries and record replacement history. |
+| **Maintenance** | Expand battery-type groups, see replacement quantities, edit catalog entries, review automatic replacement estimates and battery longevity. |
 | **Device Selection** | Decide which discovered devices are shown, hidden or excluded. Search and group the list, then save your selections. |
 | **User Guide** | A quick, structured reference for all of Battery Buddy's features. |
 
@@ -85,7 +85,7 @@ Open Device Selection, choose a status, then save. Devices move into their saved
 
 Open Maintenance and expand a battery type to see its devices, cell quantities and replacement counts. Select a device name to edit its catalog details. Unknown battery types stay unknown until confirmed.
 
-Replacement totals include monitored low and critical devices, including those hidden from Overview. Unknown quantities are identified separately; an invalid or missing reading alone does not imply replacement. Recharge rechargeable electronics as appropriate.
+Replacement totals include monitored low and critical devices, including those hidden from Overview, but exclude identified rechargeable devices. Unknown quantities are identified separately; an invalid or missing reading alone does not imply replacement. Recharge rechargeable electronics as appropriate.
 
 ## How it works
 
@@ -93,9 +93,21 @@ Battery Buddy is a local custom integration and sidebar panel. It discovers Home
 
 Settings and replacement history are stored locally using Home Assistant's Store API. The panel refreshes about every minute while idle. Re-pairing a device may give it a new registry ID and require remapping.
 
-The battery-type library uses model-specific references documented in [BATTERY_TYPES.md](BATTERY_TYPES.md). Stale readings use HA state/report timestamps as a diagnostic clue, not proof of radio communication or battery failure. Battery longevity in this version uses manually recorded replacement intervals; automatic detection is not yet implemented. No automated notifications or device-control commands are sent.
+The battery-type library uses model-specific references documented in [BATTERY_TYPES.md](BATTERY_TYPES.md). Stale readings use HA state/report timestamps as a diagnostic clue, not proof of radio communication or battery failure. Battery longevity uses intervals between estimated replacements and any older manual records. See the automatic detection rules below. No automated notifications or device-control commands are sent.
 
 The current preview requires an administrator account. It is a custom sidebar panel rather than a Lovelace dashboard.
+
+## Automatic replacement detection
+
+No manual replacement logging is needed. Home Assistant checks battery reports every five minutes, even when the panel is closed.
+
+- A valid previous reading at or below 25%, followed by at least 90% and a rise of at least 50 percentage points, creates a candidate.
+- A separate report at or above 90%, at least one minute later and within 14 days, confirms the estimate. Repeated polling of the same report does not count.
+- The previous report must be no more than 30 days before the increase; a 24-hour cooldown limits duplicate estimates.
+- Only monitored devices with a recognized replaceable cell type and exactly one numeric battery sensor qualify. Hidden devices remain eligible. Identified rechargeable devices, unknown types, excluded devices and binary-only or ambiguous numeric sensors are skipped.
+- Invalid or unavailable numeric samples clear the baseline. Startup or restored readings alone do not establish a replacement. The detector begins a new baseline after each Core restart; brief transitions, replacements during downtime, or devices that do not report again may be missed.
+
+The detected date is an estimate, not proof of a physical replacement. If an estimate is wrong, dismiss it from Maintenance. Existing history is retained; two events for a device establish the first observed lifespan interval. Maintenance shows the most recent 20 events, with older events retained for calculations. Battery-type averages are grouped by current cell type, not historical chemistry.
 
 ## Project resources
 

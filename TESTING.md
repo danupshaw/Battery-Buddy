@@ -74,3 +74,13 @@ Do not deliberately disable safety-critical devices for testing.
 - [ ] Favorites summary count matches the current view; pressing it filters to favorites and synchronizes with Show. Marking/unmarking favorites and their stars still works.
 - [ ] User Guide is the last tab; all six structured sections are readable without a working snapshot API. Check mobile layout and no background refresh timer on the guide.
 - [ ] Verify prior compact/normal views, selections, icon assets and maintenance behavior remain intact.
+
+## v0.4.0 checks
+
+- [ ] Maintenance shows summary, expandable catalog, recent replacement history and longevity, with no duplicate device list or manual record button.
+- [ ] Catalog edits and monitoring selections persist; hidden devices are included, excluded devices and identified rechargeables do not add to replacement totals.
+- [ ] Run `python -m unittest discover -s tests -v` including the replacement detector tests. Verify low-to-high candidate and separate fresh confirmation, no duplicate, invalid/missing values, cooldown, restart, stale baseline, expiry and rechargeable/unknown exclusion.
+- [ ] On a safe noncritical test device, confirm the five-minute scan runs without the frontend open. Observe two qualifying high reports after a low baseline; check persisted estimate and history after Core restart. Do not change actual safety-device readings to test.
+- [ ] Verify a false estimate can be dismissed by its exact event date; old manual records and other device history remain intact.
+- [ ] Verify unload/reload stops/restarts the scan without duplicate timers. Check HA logs for errors.
+- [ ] Verify guide, README, versioned assets and all previous Overview/selection features.

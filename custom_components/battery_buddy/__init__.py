@@ -1,17 +1,21 @@
 """Battery Buddy local dashboard API."""
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from copy import deepcopy
 import asyncio
 from pathlib import Path
 import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.core import CoreState
 from homeassistant.helpers import area_registry, device_registry, entity_registry, floor_registry
 from homeassistant.helpers.storage import Store
-from .model import classify, category, BATTERY_LIBRARY, SAFETY
+from homeassistant.helpers.event import async_track_time_interval
+from .model import classify, category, percentage, BATTERY_LIBRARY, SAFETY
+from .replacement import eligible, observe
 
 DOMAIN = "battery_buddy"
-VERSION = "0.3.3"
+VERSION = "0.4.0"
 PANEL_PATH = "battery-buddy"
 STATIC_URL = f"/battery_buddy_static/{VERSION}/battery-buddy.js"
 DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168}
@@ -90,19 +94,68 @@ def discover(hass, data):
                 intervals.append(delta)
         replacement = history[-1] if history else None
         days = (now() - datetime.fromisoformat(replacement)).total_seconds() / 86400 if replacement else None
-        rows.append({"id": key, "name": name, "entity_id": primary["entity_id"], "readings": readings,
+        evidence = data.get("replacement_evidence", {}).get(key, {})
+        row = {"id": key, "name": name, "entity_id": primary["entity_id"], "readings": readings,
             "area": area.name if area else "Unassigned", "zone": cfg.get("zone") or (floor.name if floor else "No floor"),
             "category": kind, "suggested_category": guessed, "manufacturer": device.manufacturer if device else None,
             "model": model, "platform": entry.platform if entry else None, "hidden": cfg.get("hidden", False), "monitored": cfg.get("monitored", True),
             "favorite": cfg.get("favorite", False), "priority": cfg.get("priority", kind in SAFETY),
             "battery_type": cfg.get("battery_type") or known[0], "quantity": cfg.get("quantity") or known[1],
             "battery_source": "manual" if cfg.get("battery_type") else ("verified model" if known[0] else "unknown"),
+            "charging_capable": "battery_charging" in classes or any(s.domain in ("sensor", "binary_sensor") and ("charg" in s.entity_id.lower()) and ("battery" in s.entity_id.lower() or s.state in ("charging", "discharging", "not_charging")) for s, _ in states),
             "last_report": last.isoformat() if last else None, "report_age_hours": age,
             "stale": stale, "offline": offline, "stale_hours": stale_hours,
             "replacement": replacement, "replacement_history": history, "age_days": days,
+            "replacement_events": [{"at": t, "estimated": t in evidence, **evidence.get(t, {})} for t in history],
             "average_life_days": sum(intervals)/len(intervals) if intervals else None,
-            "completed_cycles": len(intervals), "settings": cfg, **health})
+            "completed_cycles": len(intervals), "settings": cfg, **health}
+        row["auto_replacement_eligible"] = eligible(row)
+        rows.append(row)
     return rows
+
+async def scan_replacements(hass):
+    """Observe HA state reports independently of the frontend, every five minutes."""
+    runtime = hass.data[DOMAIN]
+    if not runtime["active"] or hass.state is not CoreState.running:
+        return
+    async with runtime["lock"]:
+        if not runtime["active"]:
+            return
+        data = runtime["data"]
+        previous = runtime["observations"]
+        observations = {}
+        events = []
+        observed = now()
+        for row in discover(hass, data):
+            key = row["id"]
+            if not row["auto_replacement_eligible"]:
+                continue
+            reading = next(r for r in row["readings"] if r["kind"] == "level")
+            state = hass.states.get(reading["entity_id"])
+            level = percentage(state.state) if state else None
+            sample = None
+            if state and level is not None and not state.attributes.get("restored") and not (row["warning"] and level >= 90):
+                sample = {"entity": state.entity_id, "level": level,
+                          "report": timestamp(state), "observed": observed}
+            latest = datetime.fromisoformat(row["replacement"]) if row["replacement"] else None
+            next_observation, event = observe(previous.get(key), sample, latest)
+            if next_observation is not None:
+                observations[key] = next_observation
+            if event:
+                events.append((key, event))
+        if events:
+            updated = deepcopy(data)
+            for key, event in events:
+                at = event["at"]
+                history = updated["replacements"].setdefault(key, [])
+                if at not in history:
+                    history.append(at)
+                    updated["replacement_evidence"].setdefault(key, {})[at] = event
+            await runtime["store"].async_save(updated)
+            data.clear()
+            data.update(updated)
+        runtime["observations"] = observations
+
 
 DEVICE_PATCH = vol.Schema({
     vol.Optional("hidden"): bool, vol.Optional("favorite"): bool, vol.Optional("priority"): bool,
@@ -122,9 +175,10 @@ async def async_setup(hass, config):
     store = Store(hass, 1, DOMAIN)
     saved = await store.async_load() or {}
     data = {"defaults": {**DEFAULTS, **saved.get("defaults", {})},
-            "devices": saved.get("devices", {}), "replacements": saved.get("replacements", {})}
+            "devices": saved.get("devices", {}), "replacements": saved.get("replacements", {}),
+            "replacement_evidence": saved.get("replacement_evidence", {})}
     lock = asyncio.Lock()
-    hass.data[DOMAIN] = {"store": store, "data": data, "active": False, "static_registered": False}
+    hass.data[DOMAIN] = {"store": store, "data": data, "lock": lock, "observations": {}, "active": False, "static_registered": False, "stop_scan": None}
 
     def allowed(connection, msg):
         if not connection.user.is_admin:
@@ -144,7 +198,8 @@ async def async_setup(hass, config):
 
     @websocket_api.websocket_command({vol.Required("type"): "battery_buddy/save", vol.Optional("device"): str,
         vol.Optional("patch", default={}): DEVICE_PATCH, vol.Optional("defaults", default={}): DEFAULT_PATCH,
-        vol.Optional("replace", default=False): bool, vol.Optional("undo_replace", default=False): bool})
+        vol.Optional("replace", default=False): bool, vol.Optional("undo_replace", default=False): bool,
+        vol.Optional("dismiss_estimate"): vol.All(str, vol.Length(max=80))})
     @websocket_api.async_response
     async def save(hass, connection, msg):
         if not allowed(connection, msg):
@@ -156,10 +211,10 @@ async def async_setup(hass, config):
             if key and key not in {r["id"] for r in discover(hass, data)}:
                 connection.send_error(msg["id"], "not_found", "Device is no longer discovered.")
                 return
-            if msg["replace"] and msg["undo_replace"]:
+            if sum((msg["replace"], msg["undo_replace"], "dismiss_estimate" in msg)) > 1:
                 connection.send_error(msg["id"], "invalid", "Choose one replacement action.")
                 return
-            if not key and (msg["patch"] or msg["replace"] or msg["undo_replace"]):
+            if not key and (msg["patch"] or msg["replace"] or msg["undo_replace"] or "dismiss_estimate" in msg):
                 connection.send_error(msg["id"], "invalid", "Device required.")
                 return
             updated["defaults"].update(msg["defaults"])
@@ -176,8 +231,16 @@ async def async_setup(hass, config):
                         connection.send_error(msg["id"], "duplicate", "Replacement already logged in the last minute.")
                         return
                     history.append(now().isoformat())
+                evidence = updated["replacement_evidence"].setdefault(key, {})
                 if msg["undo_replace"] and history:
-                    history.pop()
+                    evidence.pop(history.pop(), None)
+                if "dismiss_estimate" in msg:
+                    at = msg["dismiss_estimate"]
+                    if at not in evidence or at not in history:
+                        connection.send_error(msg["id"], "not_found", "That automatic estimate no longer exists.")
+                        return
+                    history.remove(at)
+                    evidence.pop(at)
             defaults = updated["defaults"]
             if defaults["critical"] > defaults["low"] or any(
                 c.get("critical", defaults["critical"]) > c.get("low", defaults["low"])
@@ -187,6 +250,8 @@ async def async_setup(hass, config):
             await store.async_save(updated)
             data.clear()
             data.update(updated)
+            if key and (set(msg["patch"]) & {"category", "battery_type", "quantity"} or "dismiss_estimate" in msg):
+                hass.data[DOMAIN]["observations"].pop(key, None)
             connection.send_result(msg["id"], {"version": VERSION, "devices": discover(hass, data), "defaults": data["defaults"]})
 
     @websocket_api.websocket_command({
@@ -206,8 +271,10 @@ async def async_setup(hass, config):
                 connection.send_error(msg["id"], "not_found", "A selected device is no longer discovered. Refresh and try again.")
                 return
             updated = deepcopy(data)
+            reset = []
             for key, status in changes.items():
                 cfg = updated["devices"].setdefault(key, {})
+                was_monitored = cfg.get("monitored", True)
                 # Boolean requests from older cached frontends remain supported.
                 if status is False or status == "excluded":
                     cfg["monitored"] = False
@@ -217,9 +284,13 @@ async def async_setup(hass, config):
                         cfg["hidden"] = False
                     elif status == "hidden":
                         cfg["hidden"] = True
+                if was_monitored != cfg.get("monitored", True):
+                    reset.append(key)
             await store.async_save(updated)
             data.clear()
             data.update(updated)
+            for key in reset:
+                hass.data[DOMAIN]["observations"].pop(key, None)
             connection.send_result(msg["id"], {"version": VERSION, "devices": discover(hass, data), "defaults": data["defaults"]})
 
     websocket_api.async_register_command(hass, snapshot)
@@ -248,11 +319,23 @@ async def async_setup_entry(hass, entry):
         embed_iframe=False,
     )
     runtime["active"] = True
+    runtime["observations"] = {}
+
+    async def scan(_time):
+        await scan_replacements(hass)
+
+    runtime["stop_scan"] = async_track_time_interval(hass, scan, timedelta(minutes=5), cancel_on_shutdown=True)
     return True
 
 async def async_unload_entry(hass, entry):
     """Remove sidebar access without deleting maintenance history."""
-    hass.data[DOMAIN]["active"] = False
+    runtime = hass.data[DOMAIN]
+    runtime["active"] = False
+    if runtime["stop_scan"]:
+        runtime["stop_scan"]()
+        runtime["stop_scan"] = None
+    async with runtime["lock"]:
+        runtime["observations"].clear()
     frontend.async_remove_panel(hass, PANEL_PATH)
     return True
 
