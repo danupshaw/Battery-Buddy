@@ -12,6 +12,8 @@ Battery Buddy brings your battery-powered devices together in one place. See whi
 [Open Battery Buddy in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
 <!-- ha-marketplace:exclude-end -->
 
+> ⚠️ **Important:** This is an independently maintained community project provided without warranty or guaranteed support. Install and use it at your own risk. Please review the Disclaimer, Warranty, and Support section before proceeding.
+
 ## What can Battery Buddy do?
 
 - **Discover batteries automatically.** Newly discovered battery-powered devices are included by default.
@@ -122,3 +124,42 @@ The detected date is an estimate, not proof of a physical replacement. If an est
 Remove the Battery Buddy integration from Devices & services, then uninstall the package in Marketplace and follow any restart prompt. The sidebar panel is removed and stored battery history is deliberately retained. The old terminal installer and dashboard YAML are historical development files, not part of the current installation workflow.
 
 Version 1.0.1 preserves the polished 0.4.0 feature set without changing its behavior. Long-term real-world validation of automatic replacement detection and the remaining acceptance checks are ongoing. See [TESTING.md](TESTING.md) for the checklist and [ROADMAP.md](ROADMAP.md) for planned improvements.
+
+## ⚠️ Disclaimer, Warranty, and Support
+
+This project is independently developed and maintained on a voluntary basis. It is made available to the community in the hope that others will find it useful.
+
+### No Warranty
+
+This software is provided **"as is" and "as available," without warranty of any kind, either express or implied.** No guarantees are made regarding its functionality, reliability, stability, security, compatibility, performance, or continued development.
+
+Installation and use of this software are entirely at your own risk.
+
+### User Responsibility
+
+By choosing to install or use this software, you assume responsibility for maintaining, troubleshooting, and recovering your own Home Assistant installation.
+
+Users are strongly encouraged to maintain current backups before installing, updating, or modifying this software.
+
+To the fullest extent permitted by applicable law, the developer assumes no responsibility or liability for data loss, system instability, configuration changes, service interruptions, incompatibilities, or other damages resulting from the installation, use, update, or removal of this software.
+
+### Support and Bug Reporting
+
+Bug reports, feature requests, constructive feedback, and community contributions are welcomed and encouraged. Please submit these through the repository's GitHub Issues section.
+
+While I genuinely want to help users resolve problems and improve the software, my availability to provide support is limited by my professional and personal commitments.
+
+Support is provided on a voluntary, best-effort basis. No guarantee is made regarding:
+
+- Responses to reported issues or support requests.
+- Timelines for investigating or resolving problems.
+- Availability of bug fixes or software updates.
+- Compatibility with future Home Assistant releases.
+- Continued maintenance or development.
+- The ability to repair or restore affected Home Assistant installations.
+
+Users should be prepared to independently troubleshoot and resolve problems that may arise.
+
+I appreciate your understanding, patience, and willingness to contribute to making this project better for everyone.
+
+— Dan Upshaw
