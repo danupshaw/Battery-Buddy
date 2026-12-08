@@ -40,6 +40,8 @@ def discover(hass, data, only=None):
     start = monotonic()
     inventory = runtime["inventory"]
     inventory.ensure()
+    if runtime["active"] and runtime.get("listener_generation")!=inventory.generation:
+        bind_reports(hass)
     er = entity_registry.async_get(hass)
     dr = device_registry.async_get(hass)
     ar = area_registry.async_get(hass)

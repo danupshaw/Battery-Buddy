@@ -1,4 +1,4 @@
-name: Validate requested release
+name: Validate and stage requested test release
 on:
   push:
     branches:
@@ -6,17 +6,18 @@ on:
     paths:
       - '.github/release-request.json'
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  validate-and-publish:
+  validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - name: Validate package
         run: |
@@ -24,21 +25,31 @@ jobs:
           node --check custom_components/battery_buddy/frontend/battery-buddy.js
           node tests/frontend-smoke.cjs
           python3 scripts/check_release.py
-      - name: Publish exact semantic version and promote main
-        if: ${{ false }} # Publication is deliberately gated on the populated HA upgrade test in AGENTS.md.
+      - name: Test populated in-place HA Core migration
+        run: |
+          python3 -m venv /tmp/bb-migration-venv
+          /tmp/bb-migration-venv/bin/pip install --quiet requests websocket-client
+          /tmp/bb-migration-venv/bin/python scripts/test_ha_upgrade.py
+  publish-test-release:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish tested semantic-version prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version=$(python3 -c 'import json; print(json.load(open(".github/release-request.json"))["version"])')
           test "$GITHUB_REF_NAME" = "release/$version"
-          parent=$(git rev-parse HEAD^)
-          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          test "$main" = "$parent"
+          test "$(python3 -c 'import json; print(json.load(open(".github/release-request.json"))["publish"])')" = "prerelease_after_pass"
           if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to overwrite."
+            echo "Release exists; refusing to overwrite."
             exit 1
           fi
-          gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Battery Buddy $version" --notes-file RELEASE_NOTES.md --latest
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$GITHUB_SHA" -F force=false
+          gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Battery Buddy $version (test release)" --notes-file RELEASE_NOTES.md --prerelease
           gh release view "$version" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,url
