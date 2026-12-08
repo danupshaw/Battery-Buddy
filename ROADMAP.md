@@ -69,6 +69,11 @@ The owner combined all previously planned 1.0.2 through 1.5.0 features into 1.1.
 6. Common HA project optimization standards documented in DEVELOPMENT.md; apply to other repos when separately developed.
 7. Measured local diagnostics (cache, processing, storage, monitor errors and browser rendering counters).
 
+## 1.1.1 — Mobile and connection hotfix
+- Open and close device and catalog editors in place, preserving scroll position; use normal document flow on single-column phones.
+- Decode structured Home Assistant WebSocket errors and avoid displaying cached battery readings as current after a failed snapshot.
+- Verify numbered prerelease selection and the installed app version; keep stable publication gated on live Marketplace acceptance.
+
 ## Remaining validation and future work
 - Verify live migration, real reporting, non-admin permissions, notification behavior, backup/restore, forecasting and performance on phones/tablets/desktop.
 - More device models and integrations as verified; tune forecasts against observed data rather than assumed precision.

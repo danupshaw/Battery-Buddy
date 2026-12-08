@@ -3,7 +3,7 @@ const source=fs.readFileSync("custom_components/battery_buddy/frontend/battery-b
 const memory=new Map();
 const sandbox={HTMLElement:class{attachShadow(){this.shadowRoot={};}},customElements:{get(){},define(){}},localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},console};
 vm.createContext(sandbox);
-vm.runInContext(source+"\nthis.Card=BatteryBuddyCard;this.selectionStatus=selectionStatus;this.replacementDue=replacementDue;",sandbox);
+vm.runInContext(source+"\nthis.Card=BatteryBuddyCard;this.selectionStatus=selectionStatus;this.replacementDue=replacementDue;this.wsError=wsError;",sandbox);
 const card=new sandbox.Card();card.mode="overview";card._hass={user:{id:"user"}};
 assert.equal(card.display,"normal");
 card.display="compact";card.group="area";card.savePreferences();
@@ -16,3 +16,11 @@ assert.equal(sandbox.selectionStatus({hidden:true}),"hidden");
 assert(sandbox.replacementDue({status:"critical",monitored:true}));
 assert(!sandbox.replacementDue({status:"critical",category:"Rechargeable electronics"}));
 console.log("Frontend smoke checks passed");
+
+assert.equal(sandbox.wsError({code:"not_loaded",message:"Battery Buddy is not set up."}).text,"Battery Buddy is not set up. (not_loaded)");
+assert.equal(sandbox.wsError({error:{code:"unauthorized",message:"Not permitted"}}).text,"Not permitted (unauthorized)");
+assert.equal(sandbox.wsError({message:{nested:true}}).text,"Home Assistant did not complete the request.");
+assert.equal(sandbox.wsError("Disconnected").text,"Disconnected");
+assert.equal(sandbox.wsError(new Error("Connection lost")).text,"Connection lost");
+assert(!sandbox.wsError({}).text.includes("[object Object]"));
+console.log("Structured WebSocket error regression checks passed");

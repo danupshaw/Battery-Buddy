@@ -112,7 +112,7 @@ def main():
     shutil.copytree(ROOT/COMPONENT,CONFIG/COMPONENT)
     start()
     states()
-    after=snapshot("1.1.0")
+    after=snapshot("1.1.1")
     updated=by_id(after)
     for eid in IDS:
         for key in ("id","entity_id","battery_type","quantity","favorite","priority","hidden","monitored","replacement_history"):
@@ -121,11 +121,11 @@ def main():
         assert before["defaults"][key]==after["defaults"][key]
     assert not after["defaults"]["allow_viewers"] and not after["defaults"]["notify_critical"] and not after["defaults"]["notify_low"] and not after["defaults"]["notify_stale"]
     assert after["defaults"]["digest_hours"]==0
-    asset=requests.get(BASE+"/battery_buddy_static/1.1.0/battery-buddy.js",headers={"Authorization":"Bearer "+TOKEN},timeout=20)
+    asset=requests.get(BASE+"/battery_buddy_static/1.1.1/battery-buddy.js",headers={"Authorization":"Bearer "+TOKEN},timeout=20)
     asset.raise_for_status()
-    assert 'const VERSION = "1.1.0";' in asset.text
+    assert 'const VERSION = "1.1.1";' in asset.text
     assert "data:image/png;base64," in asset.text
-    print("PASS: in-place 1.0.1 → 1.1.0 migration, identical old device settings/history and matching frontend; alerts/viewers disabled.",flush=True)
+    print("PASS: in-place 1.0.1 → 1.1.1 migration, identical old device settings/history and matching frontend; alerts/viewers disabled.",flush=True)
     # Test the actual event-driven listener after the documented startup grace.
     time.sleep(65)
     states(7)
@@ -134,12 +134,12 @@ def main():
         if history and history[-1]["last"]==7: break
         time.sleep(2)
     else: raise AssertionError("No fresh event-driven history sample")
-    assert by_id(snapshot("1.1.0"))[IDS[0]]["replacement_history"]==original[IDS[0]]["replacement_history"]
+    assert by_id(snapshot("1.1.1"))[IDS[0]]["replacement_history"]==original[IDS[0]]["replacement_history"]
     print("PASS: new history recorded under the same device identity while old replacement history remains.",flush=True)
     stop()
     start()
     states(7)
-    snapshot("1.1.0")
+    snapshot("1.1.1")
     history=ws_call("battery_buddy/history",device=IDS[0])
     assert history and history[-1]["last"]==7
     print("PASS: telemetry persisted across a second real Core restart.",flush=True)

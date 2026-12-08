@@ -1,5 +1,5 @@
-/* Battery Buddy 1.1.0 — local Home Assistant sidebar panel */
-const VERSION = "1.1.0";
+/* Battery Buddy 1.1.1 — local Home Assistant sidebar panel */
+const VERSION = "1.1.1";
 const FRONTEND_METRICS={renderMs:0,skippedRefreshes:0,changedRows:0};
 const GROUPS = [["category","Device / sensor type"],["area","Room / area"],["zone","Floor / zone"],["battery_type","Battery type"],["platform","Integration"],["none","All devices"]];
 const CATEGORIES = ["Climate","Motion","Contact sensors","Leak sensors","Locks","Smoke / CO","Security","Remotes / buttons","Rechargeable electronics","Other"];
@@ -16,6 +16,12 @@ function el(tag, cls, text) {
   if (cls) node.className = cls;
   if (text !== undefined) node.textContent = String(text);
   return node;
+}
+function wsError(error){
+  const e=error?.error??error;
+  const code=typeof e?.code==="string"||typeof e?.code==="number"?String(e.code):"";
+  const message=[e?.message,e?.reason,error?.message,typeof e==="string"?e:null].find(v=>typeof v==="string"&&v.trim()&&v!=="[object Object]")||"Home Assistant did not complete the request.";
+  return {code,message,text:code?message+" ("+code+")":message};
 }
 function button(text, fn, cls="") {
   const b=el("button",cls,text); b.type="button"; b.addEventListener("click",fn); return b;
@@ -87,11 +93,12 @@ class BatteryBuddyCard extends HTMLElement {
     let redraw=true;
     try{
       const old=this.data,next=await this._hass.callWS({type:"battery_buddy/snapshot"});
+      if(this.edit||this.catalogEdit||this.selectionDraft.size||this.busy){redraw=false;return;}
       const same=old&&this.signature(old)===this.signature(next);
       this.data=next;const hadError=!!this.error;this.error="";
       if(!hadError&&same&&this.mode!=="diagnostics"){redraw=false;FRONTEND_METRICS.skippedRefreshes++;}
       else if(!hadError&&old&&["overview","manager"].includes(this.mode)&&this.patchRows(old,next)){redraw=false;}
-    }catch(e){this.error=e.message||String(e);this.data=null;}
+    }catch(e){const failure=wsError(e);this.error=failure.text;this.data=null;this.edit=null;this.catalogEdit=null;}
     finally{this.loading=false;if(redraw&&this.isConnected)this.render();}
   }
   patchRows(old,next){
@@ -109,12 +116,16 @@ class BatteryBuddyCard extends HTMLElement {
     for(const stat of this.shadowRoot.querySelectorAll(".stat")){const num=stat.querySelector("strong");if(num&&stat.dataset.filter in counts)num.textContent=counts[stat.dataset.filter];}
     return true;
   }
+  scrollContainer(){const host=this.getRootNode()?.host;return host&&typeof host.scrollTop==="number"?host:document.scrollingElement;}
+  preserveScroll(){const scroller=this.scrollContainer();return scroller?{scroller,top:scroller.scrollTop}:null;}
+  restoreScroll(saved){if(saved&&this.isConnected){saved.scroller.scrollTop=saved.top;requestAnimationFrame(()=>{if(this.isConnected&&saved.scroller.scrollTop<saved.top)saved.scroller.scrollTop=saved.top;});}}
   async save(payload){
     if(this.busy||this.data?.readonly)return;
+    const scroll=this.preserveScroll();
     this.busy=true;
     try{this.data=await this._hass.callWS({type:"battery_buddy/save",...payload});this.error="";this.edit=null;this.catalogEdit=null;}
-    catch(e){this.error=e.message||String(e);}
-    finally{this.busy=false;this.render();}
+    catch(e){this.error=wsError(e).text;}
+    finally{this.busy=false;this.render();this.restoreScroll(scroll);}
   }
   async saveSelection(){
     if(this.busy||this.loading||!this.selectionDraft.size)return;
@@ -125,7 +136,7 @@ class BatteryBuddyCard extends HTMLElement {
     try{
       this.data=await this._hass.callWS({type:"battery_buddy/selection",changes});
       this.selectionDraft.clear();this.error="";
-    }catch(e){this.error=e.message||String(e);}
+    }catch(e){this.error=wsError(e).text;}
     finally{this.busy=false;this.render();}
   }
   selectionValue(d){return this.selectionDraft.has(d.id)?this.selectionDraft.get(d.id):selectionStatus(d);}
@@ -274,6 +285,7 @@ class BatteryBuddyCard extends HTMLElement {
     // Small measured row spans let each column fill independently instead
     // of waiting for the tallest group in an ordinary CSS grid row.
     const sections=Array.from(list.children);
+    if(typeof matchMedia==="function"&&matchMedia("(max-width: 480px)").matches){for(const section of sections)section.style.gridRowEnd="auto";return;}
     const pending=new Set();
     const measureAll=()=>{for(const section of sections)pending.add(section);schedule();};
     const schedule=()=>{if(this.layoutFrame)cancelAnimationFrame(this.layoutFrame);this.layoutFrame=requestAnimationFrame(()=>{this.layoutFrame=null;const measurements=[...pending].filter(s=>s.isConnected).map(s=>[s,Math.max(1,Math.ceil((s.getBoundingClientRect().height+12)/8))]);pending.clear();for(const [s,span] of measurements){const value="span "+span;if(s.style.gridRowEnd!==value)s.style.gridRowEnd=value;}});};
@@ -291,6 +303,25 @@ class BatteryBuddyCard extends HTMLElement {
       this.layoutObserver.observe(list);
       for(const section of sections)this.layoutObserver.observe(section);
     }
+  }
+  toggleEditor(d,kind,owner,toggle){
+    if(this.busy||this.data?.readonly)return;
+    const key=kind==="catalog"?"catalogEdit":"edit";
+    const wasOpen=this[key]===d.id;
+    const scroller=this.scrollContainer();const top=toggle.getBoundingClientRect().top;
+    // Close the previous editor without removing its device card or rebuilding the list.
+    const old=this.shadowRoot.querySelector(".editor[data-inline-editor]");
+    if(old){const previous=old._toggle;old.remove();if(previous){previous.setAttribute("aria-expanded","false");previous.replaceChildren(document.createTextNode(previous._closedLabel),chevron(false));}}
+    this[key]=wasOpen?null:d.id;
+    if(!wasOpen){
+      const cancel=()=>this.toggleEditor(d,kind,owner,toggle);
+      const editor=this.editor(d,cancel);editor.dataset.inlineEditor=kind;editor._toggle=toggle;
+      if(kind==="catalog")owner.after(editor);else owner.append(editor);
+      toggle.setAttribute("aria-expanded","true");toggle.replaceChildren(document.createTextNode(kind==="catalog"?d.name:"Close editor"),chevron(true));
+    }
+    // A previously open editor above the clicked one can shift it. Keep the
+    // clicked button at the same vertical position, without moving focus.
+    if(scroller){const shift=toggle.getBoundingClientRect().top-top;if(Number.isFinite(shift)&&Math.abs(shift)>1)scroller.scrollTop+=shift;}
   }
   row(d){
     const compact=this.mode==="overview"&&this.display==="compact";
@@ -332,12 +363,13 @@ class BatteryBuddyCard extends HTMLElement {
           button(d.favorite?"★ Favorited":"☆ Favorite",()=>this.save({device:d.id,patch:{favorite:!d.favorite}})));
       }
       const expanded=this.edit===d.id;
-      const editButton=button(expanded?"Close editor":"Edit device",()=>{this.edit=expanded?null:d.id;this.renderList();},"edit-toggle");
+      const editButton=button(expanded?"Close editor":"Edit device",()=>this.toggleEditor(d,"manager",item,editButton),"edit-toggle");
+      editButton._closedLabel="Edit device";
       editButton.setAttribute("aria-expanded",String(expanded));
       editButton.append(chevron(expanded));
       actions.append(editButton);
       item.append(actions);
-      if(this.edit===d.id)item.append(this.editor(d));
+      if(this.edit===d.id){const editor=this.editor(d,()=>this.toggleEditor(d,"manager",item,editButton));editor.dataset.inlineEditor="manager";editor._toggle=editButton;item.append(editor);}
     }
     return item;
   }
@@ -390,7 +422,7 @@ class BatteryBuddyCard extends HTMLElement {
     root.append(box);const drain=el("section","settings");drain.append(el("h3","group-heading","Unusually fast drain"));const fast=rows.filter(d=>d.trend?.fast_drain);if(!fast.length)drain.append(el("p","muted","No abnormal drain detected from sufficient history."));for(const d of fast)drain.append(el("p","",d.name+" · "+d.trend.rate+" points/day"));root.append(drain);
     const peers=el("section","settings");peers.append(el("h3","group-heading","Compare similar devices"));const models=new Map();for(const d of rows.filter(d=>d.completed_cycles>0&&d.model)){const key=[d.manufacturer,d.model,d.battery_type].join(" · ");if(!models.has(key))models.set(key,[]);models.get(key).push(d);}let count=0;for(const [key,devices] of models){if(devices.length<2)continue;count++;const details=el("details","catalog-type");details.append(el("summary","",key));for(const d of devices)details.append(el("p","",d.name+" · "+Math.round(d.average_life_days)+" days average · "+d.completed_cycles+" intervals"));peers.append(details);}if(!count)peers.append(el("p","muted","At least two devices of the same model and battery type need completed replacement intervals."));root.append(peers);
   }
-  async loadHistory(){if(this.historyLoading||!this.historyDevice||this.data?.readonly)return;this.historyLoading=true;const id=this.historyDevice;try{const points=await this._hass.callWS({type:"battery_buddy/history",device:id});this.historyData={id,points};this.error="";}catch(e){this.error=e.message||String(e);}finally{this.historyLoading=false;if(this.isConnected)this.render();}}
+  async loadHistory(){if(this.historyLoading||!this.historyDevice||this.data?.readonly)return;this.historyLoading=true;const id=this.historyDevice;try{const points=await this._hass.callWS({type:"battery_buddy/history",device:id});this.historyData={id,points};this.error="";}catch(e){this.error=wsError(e).text;}finally{this.historyLoading=false;if(this.isConnected)this.render();}}
   diagnosticsPanel(root){const d=this.data.diagnostics||{},box=el("section","settings");box.append(el("h3","group-heading","Performance diagnostics"));const grid=el("div","summary");for(const [label,value] of [["Discovered devices",d.devices],["Inventory cache hits",d.cache_hits],["Index rebuilds",d.index_rebuilds],["Last inventory build (ms)",d.index_ms],["Last row processing (ms)",d.last_snapshot_ms],["Last monitor pass (ms)",d.last_monitor_ms],["Stored history points",d.history_points],["Last saved telemetry (KiB)",Math.round((d.storage_bytes||0)/1024)],["Monitor passes",d.scans],["Background errors",d.monitor_errors||0],["Last full render (ms)",Math.round(FRONTEND_METRICS.renderMs)],["Unchanged refreshes skipped",FRONTEND_METRICS.skippedRefreshes],["Individual rows patched",FRONTEND_METRICS.changedRows]]){const stat=el("div","stat");stat.append(el("strong","",value??"—"),el("span","",label));grid.append(stat);}box.append(grid,el("p","muted","Monitoring: "+(d.monitoring||"unknown")+" · Metrics are local observations, not benchmark guarantees."));root.append(box);}
   maintenance(root){
     const rows=this.data.devices.filter(monitored);
@@ -471,12 +503,13 @@ class BatteryBuddyCard extends HTMLElement {
       for(const d of devices.slice().sort((a,b)=>a.name.localeCompare(b.name))){
         const row=el("div","catalog-device"),identity=el("div","identity");
         const expanded=this.catalogEdit===d.id;
-        const editName=button(d.name,()=>{this.catalogEdit=expanded?null:d.id;this.catalogOpen.add(type);this.render();},"name catalog-edit-toggle");
+        const editName=button(d.name,()=>{this.catalogOpen.add(type);this.toggleEditor(d,"catalog",row,editName);},"name catalog-edit-toggle");
+        editName._closedLabel=d.name;
         editName.setAttribute("aria-expanded",String(expanded));editName.append(chevron(expanded));
         identity.append(editName,el("div","muted",[d.area,[d.manufacturer,d.model].filter(Boolean).join(" "),d.hidden?"Hidden from overview":""].filter(Boolean).join(" · ")));
         const right=el("div","catalog-reading");right.append(el("strong","",batteryDescription(d)),batteryReading(d));
         row.classList.add(d.status.replace(/ /g,"-"));row.append(identity,right);details.append(row);
-        if(this.catalogEdit===d.id)details.append(this.editor(d,()=>{this.catalogEdit=null;this.render();}));
+        if(this.catalogEdit===d.id){const editor=this.editor(d,()=>this.toggleEditor(d,"catalog",row,editName));editor.dataset.inlineEditor="catalog";editor._toggle=editName;details.append(editor);}
       }
       details.addEventListener("toggle",()=>{if(details.open)this.catalogOpen.add(type);else this.catalogOpen.delete(type);});
       entries.push(details);box.append(details);
@@ -539,7 +572,7 @@ class BatteryBuddyCard extends HTMLElement {
     block("6 · Updates and troubleshooting",[
       ["Refresh","Battery Buddy refreshes about once a minute while idle. Refresh manually when not editing. Open editors and unsaved selection changes pause automatic refresh."],
       ["Discovery and readings","Battery Buddy uses HA battery-class entities grouped by device ID. Separate registry devices or unusual reporting may need manual classification or exclusion."],
-      ["Updates","Use Marketplace → Battery Buddy → Update; restart Home Assistant Core if prompted. Stored device preferences and replacement history are kept."],
+      ["Updates","Use Marketplace → Battery Buddy → Update; restart Home Assistant Core if prompted. Test releases require the repository Pre-release switch and refreshed repository information. Stored device preferences and replacement history are kept."],
       ["Access","Administrators can opt into read-only Overview for non-admin users and enable persistent notifications, reminder intervals and maintenance summaries in Device Manager. Battery alerts can be snoozed by time or battery level; unresponsive alerts remain independent. No device-control commands are sent."]
     ]);
     block("7 · Analytics and performance",[["History","Select a device and load its discharge graph. Recent meaningful changes are retained and older readings consolidated."],["Forecast","Estimated time to critical requires sufficient discharge history. Fast drain flags compare recent and earlier rates."],["Similar devices","Compare completed replacement intervals by manufacturer, model and battery type."],["Preferences","Normal/Compact, grouping, sort and filter preferences persist for your account on this browser; reset them from Overview."],["Diagnostics","Review real cache, processing and storage metrics. Background monitoring continues while the page is hidden, but browser refresh pauses."]]);
@@ -597,13 +630,13 @@ class BatteryBuddyCard extends HTMLElement {
       .status-label.critical,.status-label.invalid{color:var(--error-color,#dc4444)}.status-label.low{color:var(--warning-color,#c78b12)}.status-label.normal{color:var(--success-color,#299764)}.priority-label{color:var(--primary-color)}
       .guide-intro{margin-bottom:18px;max-width:900px}.guide-intro h3{font-size:1.3rem}.guide-intro p{line-height:1.6;color:var(--secondary-text-color)}.guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;align-items:start;margin-bottom:18px}.guide-section{border:1px solid var(--divider-color);border-radius:12px;padding:16px;min-width:0}.guide-section .group-heading{margin-top:0}.guide-list{margin:0}.guide-list dt{font-weight:700;margin:12px 0 4px;line-height:1.4}.guide-list dd{margin:0 0 12px;color:var(--secondary-text-color);line-height:1.55;font-size:.95rem}.guide-list dd:last-child{margin-bottom:0}
       .actions{margin-top:8px}.actions button{font-size:.82rem}.editor{border-top:1px solid var(--divider-color);padding-top:8px}
-      @media(max-width:480px){ha-card{padding:10px}.controls{grid-template-columns:1fr 1fr}.groups{grid-template-columns:1fr}.device-head{flex-wrap:nowrap}.catalog-device{gap:6px}.reading{gap:3px}.battery-icon{width:24px}.catalog-type summary .muted{margin-inline-start:6px}}
+      @media(max-width:480px){ha-card{padding:10px}.controls{grid-template-columns:1fr 1fr}.groups{grid-template-columns:1fr;grid-auto-rows:auto;grid-auto-flow:row}.groups>.group,.groups>.muted{grid-row-end:auto!important}.device-head{flex-wrap:nowrap}.catalog-device{gap:6px}.reading{gap:3px}.battery-icon{width:24px}.catalog-type summary .muted{margin-inline-start:6px}}
     `;root.append(css);
     const card=el("ha-card"),header=el("div","header");
     header.append(el("h2","",this.mode==="manager"?"Device Manager":this.mode==="maintenance"?"Maintenance":this.mode==="selection"?"Device Selection":this.mode==="guide"?"User Guide":this.mode==="analytics"?"Analytics":this.mode==="diagnostics"?"Diagnostics":"Battery Buddy"),...(this.mode==="guide"?[]:[button("Refresh",()=>this.refresh())]));card.append(header);root.append(card);
     if(this.mode==="guide"){this.userGuide(card);return;}
-    if(this.error)card.append(el("p","error",this.error+" — verify integration setup and administrator access."));
-    if(!this.data){card.append(el("p","muted","Connecting to Battery Buddy…"));return;}
+    if(this.error){const warning=el("p","error",this.error+" — use Refresh to retry. If it recurs, report the exact message.");warning.setAttribute("role","alert");card.append(warning);}
+    if(!this.data){card.append(el("p","muted",this.error?"No current battery snapshot available.":"Connecting to Battery Buddy…"));return;}
     if(this.data.readonly&&this.mode!=="overview"){card.append(el("p","muted","This view requires an administrator."));return;}
     if(this.mode==="analytics"){this.analytics(card);return;}
     if(this.mode==="diagnostics"){this.diagnosticsPanel(card);return;}

@@ -108,3 +108,9 @@ Do not deliberately disable safety-critical devices for testing.
 - [ ] Verify non-admin default denial, opt-in permitted Overview, no settings/history access and admin-only write commands. Test restricted entity access directly.
 - [ ] Verify display preferences, hidden-tab pause, no-change refresh, row updates, grouping layout and diagnostics across desktop/tablet/mobile. Measure rather than assume speedup.
 - [ ] Unload/reload/restart without leaked listeners, repeated notifications or duplicate history.
+
+## 1.1.1 mobile and error acceptance
+
+- [ ] On an iPhone, open a device editor near the bottom of Device Manager, close it, open another, and verify scroll position remains near the selected device. Repeat in Maintenance, including saving and canceling.
+- [ ] Simulate structured WebSocket errors and verify actionable message/code instead of [object Object]. A failed snapshot must not present cached readings as current.
+- [ ] Enable Pre-release for Battery Buddy, refresh repository information, install the exact numbered test release, restart Core, and compare Marketplace, guide and backend versions. Confirm settings and history remain intact.

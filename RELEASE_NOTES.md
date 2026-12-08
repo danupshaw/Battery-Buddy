@@ -1,3 +1,9 @@
+# Battery Buddy 1.1.1 — mobile editor and connection-message hotfix
+
+Includes the full 1.1.0 feature set. Opening or closing an editor no longer rebuilds the device list; on a narrow phone, groups use natural document flow. Saving attempts to preserve scroll position. Structured Home Assistant WebSocket errors display a message/code instead of [object Object]. Failed snapshots do not display old levels as current. The underlying cause of the reported WebSocket error is not yet known.
+
+This is a test prerelease. Enable Pre-release in the Battery Buddy Marketplace repository and refresh information, then install the numbered release and restart Core. Existing settings and history use the unchanged stores. Back up before updating. Live iPhone and Marketplace acceptance remain pending; stable promotion requires them.
+
 # Battery Buddy 1.1.0
 
 A consolidated feature release: battery intelligence, analytics, opt-in notifications, accessibility and performance.
