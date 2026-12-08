@@ -6,7 +6,7 @@
 
 Battery Buddy brings your battery-powered devices together in one place. See which batteries need attention, find the right replacement cells, and keep track of the devices that matter to you — without maintaining lists of entities or editing dashboard YAML.
 
-**Current version: 1.0.1 · Branding hotfix**
+**Current version: 1.1.0 · Intelligence, analytics and performance**
 
 <!-- ha-marketplace:exclude-start -->
 [Open Battery Buddy in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
@@ -27,7 +27,7 @@ Battery Buddy brings your battery-powered devices together in one place. See whi
 
 Designed for desktop, tablet and mobile, with support for Home Assistant's light and dark themes.
 
-## Explore the five views
+## Explore the seven views
 
 | View | What it is for |
 | --- | --- |
@@ -35,6 +35,8 @@ Designed for desktop, tablet and mobile, with support for Home Assistant's light
 | **Device Manager** | Configure battery types, quantities, favorites, priority, thresholds, categories and zones. |
 | **Maintenance** | Expand battery-type groups, see replacement quantities, edit catalog entries, review automatic replacement estimates and battery longevity. |
 | **Device Selection** | Decide which discovered devices are shown, hidden or excluded. Search and group the list, then save your selections. |
+| **Analytics** | Discharge graphs, estimated time to critical, unusual drain and similar-device comparisons. |
+| **Diagnostics** | Actual inventory, monitoring, storage and frontend performance metrics. |
 | **User Guide** | A quick, structured reference for all of Battery Buddy's features. |
 
 ## Getting started
@@ -93,23 +95,31 @@ Replacement totals include monitored low and critical devices, including those h
 
 Battery Buddy is a local custom integration and sidebar panel. It discovers Home Assistant battery-class sensors and binary sensors, including enabled registered battery entities that lack a state, groups them by device registry ID where available, and uses Home Assistant areas and floors for grouping. Device categories are inferred and can be overridden. Duplicate physical devices with separate registry IDs are not automatically merged.
 
-Settings and replacement history are stored locally using Home Assistant's Store API. The panel refreshes about every minute while idle. Re-pairing a device may give it a new registry ID and require remapping.
+Settings and replacement history are stored locally using Home Assistant's Store API. The panel refreshes about every minute while visible and idle; unchanged snapshots do not rebuild the interface. Re-pairing a device may give it a new registry ID and require remapping.
 
-The battery-type library uses model-specific references documented in [BATTERY_TYPES.md](BATTERY_TYPES.md). Stale readings use HA state/report timestamps as a diagnostic clue, not proof of radio communication or battery failure. Battery longevity uses intervals between estimated replacements and any older manual records. See the automatic detection rules below. No automated notifications or device-control commands are sent.
+The battery-type library uses model-specific references documented in [BATTERY_TYPES.md](BATTERY_TYPES.md). Stale readings use HA state/report timestamps as a diagnostic clue, not proof of radio communication or battery failure. Battery longevity uses intervals between estimated replacements and any older manual records. See the automatic detection rules below. Optional notifications and maintenance summaries are disabled by default. No device-control commands are sent.
 
-The current release requires an administrator account. It is a custom sidebar panel rather than a Lovelace dashboard.
+Administrators can enable read-only Overview access for non-admins. The server checks entity read permissions, excludes hidden and unmonitored devices, and does not return private history or settings. Management APIs remain admin-only. The sidebar entry may be visible even when data access is disabled. It is a custom sidebar panel rather than a Lovelace dashboard.
 
 ## Automatic replacement detection
 
-No manual replacement logging is needed. Home Assistant checks battery reports every five minutes, even when the panel is closed.
+No manual replacement logging is needed. Home Assistant responds to relevant battery state changes and unchanged reports, with five-minute cached reconciliation, even when the panel is closed.
 
 - A valid previous reading at or below 25%, followed by at least 90% and a rise of at least 50 percentage points, creates a candidate.
 - A separate report at or above 90%, at least one minute later and within 14 days, confirms the estimate. Repeated polling of the same report does not count.
 - The previous report must be no more than 30 days before the increase; a 24-hour cooldown limits duplicate estimates.
 - Only monitored devices with a recognized replaceable cell type and exactly one numeric battery sensor qualify. Hidden devices remain eligible. Identified rechargeable devices, unknown types, excluded devices and binary-only or ambiguous numeric sensors are skipped.
-- Invalid or unavailable numeric samples clear the baseline. Startup or restored readings alone do not establish a replacement. The detector begins a new baseline after each Core restart; brief transitions, replacements during downtime, or devices that do not report again may be missed.
+- Invalid or unavailable numeric samples clear the baseline. Startup or restored readings alone do not establish a replacement. Valid low baselines persist across restarts in a separate telemetry store. Pending confirmations are not trusted across restarts; fresh reports after a one-minute startup grace period are required. Brief transitions or replacements during downtime may still be missed.
 
 The detected date is an estimate, not proof of a physical replacement. If an estimate is wrong, dismiss it from Maintenance. Existing history is retained; two events for a device establish the first observed lifespan interval. Maintenance shows the most recent 20 events, with older events retained for calculations. Battery-type averages are grouped by current cell type, not historical chemistry.
+
+## New in 1.1.0
+
+- **Analytics:** history starts with this version. Store meaningful valid readings and one daily anchor (up to 24 points/day), consolidate older samples into daily (7–90 days), weekly (90–365 days) and monthly summaries, retaining replacement events separately. Graphs are loaded only for the selected device. Forecasts need at least five observed dates, 14 days of data and a 10-point discharge. Predictions and fast-drain flags are advisory.
+- **Battery intelligence:** use verified model data or optional local Battery Notes metadata, with manual assignments taking precedence. Device last-seen timestamps are preferred when available; observed battery-report cadence is advisory. Configure integration-specific stale intervals in Device Manager. Per-device overrides take precedence.
+- **Notifications:** opt in to low, critical, unresponsive warnings and periodic maintenance summaries. Priority devices may use a shorter repeat interval. Device Manager offers snooze by time or battery percentage; battery snoozes do not suppress unresponsive warnings. Home Assistant persistent notifications and the local `battery_buddy_alert` event are provided. No external notification service is assumed.
+- **Display and performance:** grouping, sort, filter and Normal/Compact preferences are stored per HA account in each browser. Reset in Overview. Cached inventory, targeted report events, periodic reconciliation, visibility-aware refresh and selective rendering reduce unnecessary processing. Diagnostics shows measured local processing times and cache/storage counters.
+- **Release versions:** Marketplace uses the published GitHub release tag; the tag, manifest, API and frontend must match. See [DEVELOPMENT.md](DEVELOPMENT.md) for the release procedure. If upgrading from a commit-based install, refresh Marketplace information and check the offered release. Back up before updating; no manual deletion of data is needed.
 
 ## Project resources
 
@@ -123,7 +133,7 @@ The detected date is an estimate, not proof of a physical replacement. If an est
 
 Remove the Battery Buddy integration from Devices & services, then uninstall the package in Marketplace and follow any restart prompt. The sidebar panel is removed and stored battery history is deliberately retained. The old terminal installer and dashboard YAML are historical development files, not part of the current installation workflow.
 
-Version 1.0.1 preserves the polished 0.4.0 feature set without changing its behavior. Long-term real-world validation of automatic replacement detection and the remaining acceptance checks are ongoing. See [TESTING.md](TESTING.md) for the checklist and [ROADMAP.md](ROADMAP.md) for planned improvements.
+Version 1.1.0 consolidates the approved post-1.0 roadmap. Long-term real-world validation of automatic replacement detection and the remaining acceptance checks are ongoing. See [TESTING.md](TESTING.md) for the checklist and [ROADMAP.md](ROADMAP.md) for planned improvements.
 
 ## ⚠️ Disclaimer, Warranty, and Support
 

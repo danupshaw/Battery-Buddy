@@ -1,0 +1,44 @@
+name: Validate requested release
+on:
+  push:
+    branches:
+      - 'release/**'
+    paths:
+      - '.github/release-request.json'
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate package
+        run: |
+          python3 -m unittest discover -s tests -v
+          node --check custom_components/battery_buddy/frontend/battery-buddy.js
+          node tests/frontend-smoke.cjs
+          python3 scripts/check_release.py
+      - name: Publish exact semantic version and promote main
+        if: ${{ false }} # Publication is deliberately gated on the populated HA upgrade test in AGENTS.md.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import json; print(json.load(open(".github/release-request.json"))["version"])')
+          test "$GITHUB_REF_NAME" = "release/$version"
+          parent=$(git rev-parse HEAD^)
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          test "$main" = "$parent"
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Battery Buddy $version" --notes-file RELEASE_NOTES.md --latest
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$GITHUB_SHA" -F force=false
+          gh release view "$version" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,url

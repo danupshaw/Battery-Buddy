@@ -45,39 +45,33 @@
 ## 1.0.1 — Branding hotfix
 - Restore the original fox in the panel and supply explicit light/dark branding assets.
 
-## 1.0.2 — Marketplace version display (next iteration, highest priority)
-- Publish versioned GitHub releases and matching semantic-version tags (for example, `v1.0.2`) rather than distributing only untagged main-branch commits.
-- Verify Marketplace selects the release-based download source and displays the actual application version instead of a short commit hash (such as `0733ad9`).
-- Keep the release tag, integration manifest, backend version, frontend version and documentation synchronized.
-- Test migration from the current commit-based installation, confirm update detection and preservation of settings/history, and document any one-time download-source change.
-- Make this release verification a requirement for every subsequent Battery Buddy update.
+## 1.1.0 — Consolidated roadmap release
 
-## 1.1.0 — Improved battery intelligence
-- Expand verified automatic battery-type identification.
-- Improve unresponsive device detection using device-specific heartbeat/availability evidence and integration-specific reporting intervals.
-- Investigate optional Battery Notes integration.
-- Persist replacement detection baselines across restarts, with safeguards against restored-state false positives.
+The owner combined all previously planned 1.0.2 through 1.5.0 features into 1.1.0. The release implements the following initial versions; live acceptance remains pending.
 
-## 1.2.0 — Battery analytics
-- Persistent battery discharge histories and graphs, independent of Home Assistant recorder retention.
-- Conservative remaining-life estimates where sufficient data exist.
-- Abnormally fast battery drain detection.
-- Compare observed longevity across similar devices.
+### Release identity (previous 1.0.2)
+- Exact semantic release tag, manifest, backend, frontend and README version alignment; release-only validation and a planned exact-version GitHub release. Publication is gated on the populated HA upgrade test required by AGENTS.md.
+- Verify Marketplace recognizes the release and upgrade from a commit-based installation without losing stored preferences/history. Keep release verification mandatory.
 
-## 1.3.0 — Intelligent notifications
-- Optional critical battery and unresponsive-device notifications, independent of Overview visibility.
-- Periodic maintenance summaries.
-- Configurable notification frequency, with different rules for priority devices.
+### Intelligence, analytics, notifications and access
+- Expanded verified cell library and optional Battery Notes metadata; device last-seen, report cadence and platform stale overrides.
+- Persist valid replacement baselines; require fresh reports after restart and discard pending pre-restart confirmations.
+- Local independent historical samples and discharge graphs; conservative time-to-critical estimates, fast-drain indicators and similar-device longevity comparisons.
+- Opt-in low/critical/unresponsive alerts, maintenance summaries, priority repeat settings and time/level battery snooze.
+- Opt-in entity-permission-filtered non-admin Overview; account/browser display and default grouping/filter preferences.
 
-## 1.4.0 — Accessibility and customization
-- Non-administrator viewing permissions, respecting Home Assistant access controls.
-- Persistent dashboard display preferences.
-- Optional default filters and grouping preferences.
+### Seven optimization priorities
+1. Cached inventory with registry invalidation, auto-discovery and periodic reconciliation.
+2. Targeted battery report/change listeners; five-minute reconciliation for availability and persistence.
+3. Skip unchanged refreshes and patch changed rows when ordering is stable.
+4. Batch responsive masonry measurements; preserve existing appearance.
+5. Bounded recent history and daily/weekly/monthly consolidation; retain replacement events.
+6. Common HA project optimization standards documented in DEVELOPMENT.md; apply to other repos when separately developed.
+7. Measured local diagnostics (cache, processing, storage, monitor errors and browser rendering counters).
 
-## Ongoing quality and distribution
-- Complete remaining live acceptance checks, improve performance, and maintain documentation and the in-app guide.
-- Consider official Marketplace catalog submission when desired; custom repository distribution remains supported.
-
-Future milestones are planned, not implemented, and their version assignments may change.
+## Remaining validation and future work
+- Verify live migration, real reporting, non-admin permissions, notification behavior, backup/restore, forecasting and performance on phones/tablets/desktop.
+- More device models and integrations as verified; tune forecasts against observed data rather than assumed precision.
+- Optional official Marketplace catalog submission after live acceptance and review. Do not claim catalog inclusion merely because custom-repository installation works.
 
 Explicitly out of scope: replacement shopping list, spare battery inventory, automatic changes to physical devices, modifying existing dashboards without approval.

@@ -56,6 +56,17 @@ def category(name, classes, domains):
 # Model-specific reference facts; unknown models remain unclassified.
 # See BATTERY_TYPES.md for sources and caveats.
 BATTERY_LIBRARY = {
+    "SNZB-02P": ("CR2477", 1),
+    "SNZB-02WD": ("CR2477", 1),
+    "SNZB-01": ("CR2450", 1),
+    "SNZB-01M": ("CR2477", 1),
+    "WSDCGQ11LM": ("CR2032", 1),
+    "MCCGQ11LM": ("CR1632", 1),
+    "SJCGQ12LM": ("CR2032", 1),
+    "SJCGQ13LM": ("CR2032", 1),
+    "GZCGQ11LM": ("CR2450", 1),
+    "DJT11LM": ("CR2032", 1),
+    "929002398602": ("CR2032", 1),
     "SNZB-02D": ("CR2450", 1),
     "SNZB-03": ("CR2450", 1),
     "SNZB-04": ("CR2032", 1),

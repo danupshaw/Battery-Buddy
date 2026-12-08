@@ -1,16 +1,17 @@
 {
   "domain": "battery_buddy",
   "name": "Battery Buddy",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "documentation": "https://github.com/danupshaw/Battery-Buddy",
   "dependencies": [
     "http",
     "frontend",
     "panel_custom",
-    "websocket_api"
+    "websocket_api",
+    "persistent_notification"
   ],
   "config_flow": true,
-  "iot_class": "local_polling",
+  "iot_class": "local_push",
   "requirements": [],
   "codeowners": [
     "@danupshaw"

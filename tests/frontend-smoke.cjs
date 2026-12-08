@@ -1,0 +1,18 @@
+const fs=require("fs"),vm=require("vm"),assert=require("assert");
+const source=fs.readFileSync("custom_components/battery_buddy/frontend/battery-buddy.js","utf8");
+const memory=new Map();
+const sandbox={HTMLElement:class{attachShadow(){this.shadowRoot={};}},customElements:{get(){},define(){}},localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},console};
+vm.createContext(sandbox);
+vm.runInContext(source+"\nthis.Card=BatteryBuddyCard;this.selectionStatus=selectionStatus;this.replacementDue=replacementDue;",sandbox);
+const card=new sandbox.Card();card.mode="overview";card._hass={user:{id:"user"}};
+assert.equal(card.display,"normal");
+card.display="compact";card.group="area";card.savePreferences();
+const restored=new sandbox.Card();restored.mode="overview";restored._hass=card._hass;restored.loadPreferences();
+assert.equal(restored.display,"compact");assert.equal(restored.group,"area");
+assert.equal(card.stableRow({id:"a",level:80,age_days:1}),card.stableRow({id:"a",level:80,age_days:2}));
+assert.notEqual(card.stableRow({id:"a",level:80}),card.stableRow({id:"a",level:79}));
+assert.equal(sandbox.selectionStatus({monitored:false}),"excluded");
+assert.equal(sandbox.selectionStatus({hidden:true}),"hidden");
+assert(sandbox.replacementDue({status:"critical",monitored:true}));
+assert(!sandbox.replacementDue({status:"critical",category:"Rechargeable electronics"}));
+console.log("Frontend smoke checks passed");

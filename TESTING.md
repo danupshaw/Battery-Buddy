@@ -96,3 +96,15 @@ Do not deliberately disable safety-critical devices for testing.
 - [ ] Verify the original fox in the panel header after Marketplace update and Core restart; embedded PNG uses the exact canonical assets/icon.png bytes.
 - [ ] Verify integration branding in light and dark themes with a freshly loaded browser. Marketplace and HA brand caches may show stale external images.
 - [ ] Verify no changes to monitoring settings or replacement history.
+
+## 1.1.0 acceptance checks
+
+- Run pure Python regression tests, Node syntax/smoke checks and version alignment check before publishing. The release workflow is deliberately triggered only by an explicit release request, not ordinary pushes or schedules.
+- [ ] Upgrade from commit-based 1.0.1 via Marketplace to version 1.1.0; verify exact display and original fox assets, saved exclusions, favorites, thresholds and replacement history.
+- [ ] Test cache invalidation, new/removed/disabled devices, registry changes, Battery Notes metadata/deduplication, device last_seen and integration stale defaults.
+- [ ] Verify event-driven low-to-high replacement detection, unchanged reports, restart baseline persistence, invalid readings and telemetry backup/restore on a noncritical test device.
+- [ ] Verify history graph, retention, enough-data forecasts, fast drain and same-model comparison. Compare against actual history after data accumulates.
+- [ ] Verify notifications default off; enable one test warning, snooze by time/level, test hidden/excluded, priority repeat, digest and recovery. No physical safety-device manipulation.
+- [ ] Verify non-admin default denial, opt-in permitted Overview, no settings/history access and admin-only write commands. Test restricted entity access directly.
+- [ ] Verify display preferences, hidden-tab pause, no-change refresh, row updates, grouping layout and diagnostics across desktop/tablet/mobile. Measure rather than assume speedup.
+- [ ] Unload/reload/restart without leaked listeners, repeated notifications or duplicate history.

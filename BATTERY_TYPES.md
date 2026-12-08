@@ -19,3 +19,19 @@ Battery Buddy matches model identifiers exactly. Check the battery compartment f
 | ecobee EBRSE4 (older room sensor, not newer SmartSensor) | CR2032 | [Battery Notes community reference](https://github.com/andrew-codechimp/HA-Battery-Notes/blob/main/library.md) |
 
 All listed quantities are one cell per device. Community-reference matches should be checked physically. No model-less devices are assigned a cell by guesswork.
+
+## Additional v1.1.0 model references
+
+- SNZB-02P: 1 × CR2477 — [Zigbee2MQTT model documentation](https://www.zigbee2mqtt.io/devices/SNZB-02P.html)
+- SNZB-02WD: 1 × CR2477 — [Zigbee2MQTT model documentation](https://www.zigbee2mqtt.io/devices/SNZB-02WD.html)
+- SNZB-01: 1 × CR2450 — [Zigbee2MQTT model documentation](https://www.zigbee2mqtt.io/devices/SNZB-01.html)
+- SNZB-01M: 1 × CR2477 — [Zigbee2MQTT model documentation](https://www.zigbee2mqtt.io/devices/SNZB-01M.html)
+- WSDCGQ11LM: 1 × CR2032 — [Zigbee2MQTT model documentation](https://www.zigbee2mqtt.io/devices/WSDCGQ11LM.html)
+- MCCGQ11LM: 1 × CR1632 — [Zigbee2MQTT model documentation](https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html)
+- SJCGQ12LM: 1 × CR2032 — [Zigbee2MQTT model documentation](https://www.zigbee2mqtt.io/devices/SJCGQ12LM.html)
+- SJCGQ13LM: 1 × CR2032 — [Zigbee2MQTT model documentation](https://www.zigbee2mqtt.io/devices/SJCGQ13LM.html)
+- GZCGQ11LM: 1 × CR2450 — [Zigbee2MQTT model documentation](https://www.zigbee2mqtt.io/devices/GZCGQ11LM.html)
+- DJT11LM: 1 × CR2032 — [Zigbee2MQTT model documentation](https://www.zigbee2mqtt.io/devices/DJT11LM.html)
+- 929002398602: 1 × CR2032 — [Zigbee2MQTT model documentation](https://www.zigbee2mqtt.io/devices/929002398602.html)
+
+Optional Battery Notes metadata is read locally if available. Manual assignments override automatic matches. No new external runtime dependency.

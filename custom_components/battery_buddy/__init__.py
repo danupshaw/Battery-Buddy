@@ -1,24 +1,32 @@
 """Battery Buddy local dashboard API."""
-from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from time import monotonic
 from copy import deepcopy
 import asyncio
 from pathlib import Path
 import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.core import CoreState
+from homeassistant.core import callback
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.helpers import area_registry, device_registry, entity_registry, floor_registry
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.event import async_track_time_interval
 from .model import classify, category, percentage, BATTERY_LIBRARY, SAFETY
-from .replacement import eligible, observe
+from .replacement import eligible
+from .inventory import Inventory
+from .analytics import dt, decode_observation, estimate, metadata_from_notes
+from .monitor import scan_replacements, bind_reports, flush_telemetry, diagnostics
 
 DOMAIN = "battery_buddy"
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 PANEL_PATH = "battery-buddy"
 STATIC_URL = f"/battery_buddy_static/{VERSION}/battery-buddy.js"
-DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168}
+DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168,
+    "notify_critical": False, "notify_low": False, "notify_stale": False,
+    "notify_hours": 72, "priority_hours": 24, "digest_hours": 0,
+    "allow_viewers": False, "battery_notes": True,
+    "stale_mqtt": 0, "stale_zha": 0, "stale_zwave_js": 0, "stale_hue": 0, "stale_mobile_app": 0}
 UNAVAILABLE = {"unknown", "unavailable"}
 
 def now():
@@ -27,31 +35,20 @@ def now():
 def timestamp(state):
     return getattr(state, "last_reported", state.last_updated)
 
-def discover(hass, data):
+def discover(hass, data, only=None):
+    runtime = hass.data[DOMAIN]
+    start = monotonic()
+    inventory = runtime["inventory"]
+    inventory.ensure()
     er = entity_registry.async_get(hass)
     dr = device_registry.async_get(hass)
     ar = area_registry.async_get(hass)
     fr = floor_registry.async_get(hass)
-    siblings = defaultdict(list)
-    candidates = defaultdict(list)
-    for state in hass.states.async_all():
-        entry = er.async_get(state.entity_id)
-        key = entry.device_id if entry and entry.device_id else state.entity_id
-        siblings[key].append((state, entry))
-        if state.attributes.get("device_class") == "battery" and state.domain in ("sensor", "binary_sensor"):
-            candidates[key].append({"entity_id": state.entity_id, "state": state.state,
-                                    "kind": "level" if state.domain == "sensor" else "warning"})
-    # Include enabled registered battery entities whose state is absent (e.g. offline).
-    for entry in er.entities.values():
-        if entry.disabled_by or hass.states.get(entry.entity_id):
-            continue
-        if entry.domain not in ("sensor", "binary_sensor") or (entry.device_class or entry.original_device_class) != "battery":
-            continue
-        key = entry.device_id or entry.entity_id
-        candidates[key].append({"entity_id": entry.entity_id, "state": "unavailable",
-                                "kind": "level" if entry.domain == "sensor" else "warning"})
     rows = []
-    for key, readings in candidates.items():
+    for key in sorted(inventory.batteries if only is None else set(only) & inventory.batteries.keys()):
+        readings = inventory.readings(key)
+        if not readings:
+            continue
         device = dr.async_get(key)
         primary = next((r for r in readings if r["kind"] == "level"), readings[0])
         entry = er.async_get(primary["entity_id"])
@@ -61,7 +58,7 @@ def discover(hass, data):
         area_id = (entry.area_id if entry else None) or (device.area_id if device else None)
         area = ar.async_get_area(area_id) if area_id else None
         floor = fr.async_get_floor(area.floor_id) if area and area.floor_id else None
-        states = siblings[key]
+        states = inventory.states(key)
         classes = {s.attributes.get("device_class") for s, _ in states}
         domains = {s.domain for s, _ in states}
         guessed = category(name, classes, domains)
@@ -80,12 +77,31 @@ def discover(hass, data):
         tracked = operational or [s for s, _ in states]
         reports = [timestamp(s) for s in tracked if s.state not in UNAVAILABLE]
         last = max(reports) if reports else None
+        heartbeat_source = "operational HA report" if operational else "battery / device report"
+        explicit = []
+        for s, _ in states:
+            value = s.state if s.attributes.get("device_class") == "timestamp" and s.entity_id.endswith("_last_seen") else s.attributes.get("last_seen")
+            parsed = dt(value)
+            if parsed and parsed <= now():
+                explicit.append(parsed)
+        if explicit:
+            last = max(explicit)
+            heartbeat_source = "device last_seen timestamp"
         age = (now() - last).total_seconds() / 3600 if last else None
-        stale_hours = cfg.get("stale_hours", data["defaults"]["stale_hours"])
+        platform_default = data["defaults"].get("stale_"+(entry.platform if entry else ""),0) or data["defaults"]["stale_hours"]
+        stale_hours = cfg.get("stale_hours", platform_default)
         stale = stale_hours > 0 and age is not None and age >= stale_hours
         offline = not reports
         model = (device.model_id or device.model or "") if device else ""
         known = BATTERY_LIBRARY.get(model.upper(), ("", None))
+        source = "verified model" if known[0] else "unknown"
+        if data["defaults"]["battery_notes"]:
+            notes = metadata_from_notes(inventory.note_states(key))
+            if notes[0]:
+                known, source = notes, "Battery Notes"
+        quantity = cfg.get("quantity") or (known[1] if not cfg.get("battery_type") or cfg["battery_type"].upper()==known[0].upper() else None)
+        series = runtime["telemetry"]["history"].get(key, [])
+        trend = estimate(series, health["level"], critical, (data["replacements"].get(key) or [None])[-1]) if not health["missing"] and not health["invalid"] and not health["warning"] and not stale and not offline else None
         history = data["replacements"].get(key, [])
         intervals = []
         for a, b in zip(history, history[1:]):
@@ -100,8 +116,8 @@ def discover(hass, data):
             "category": kind, "suggested_category": guessed, "manufacturer": device.manufacturer if device else None,
             "model": model, "platform": entry.platform if entry else None, "hidden": cfg.get("hidden", False), "monitored": cfg.get("monitored", True),
             "favorite": cfg.get("favorite", False), "priority": cfg.get("priority", kind in SAFETY),
-            "battery_type": cfg.get("battery_type") or known[0], "quantity": cfg.get("quantity") or known[1],
-            "battery_source": "manual" if cfg.get("battery_type") else ("verified model" if known[0] else "unknown"),
+            "battery_type": cfg.get("battery_type") or known[0], "quantity": quantity,
+            "battery_source": "manual" if cfg.get("battery_type") else source,
             "charging_capable": "battery_charging" in classes or any(s.domain in ("sensor", "binary_sensor") and ("charg" in s.entity_id.lower()) and ("battery" in s.entity_id.lower() or s.state in ("charging", "discharging", "not_charging")) for s, _ in states),
             "last_report": last.isoformat() if last else None, "report_age_hours": age,
             "stale": stale, "offline": offline, "stale_hours": stale_hours,
@@ -110,52 +126,38 @@ def discover(hass, data):
             "average_life_days": sum(intervals)/len(intervals) if intervals else None,
             "completed_cycles": len(intervals), "settings": cfg, **health}
         row["auto_replacement_eligible"] = eligible(row)
+        row["trend"] = trend if row["auto_replacement_eligible"] else None
+        row["history_points"] = len(series)
+        cadence=runtime["telemetry"]["cadence"].get(key,{})
+        row["report_cadence_hours"] = round(cadence["mean"],1) if cadence.get("samples",0)>=5 else None
+        row["heartbeat_source"] = heartbeat_source
         rows.append(row)
+    runtime["metrics"]["last_snapshot_ms"] = round((monotonic()-start)*1000,2)
     return rows
 
-async def scan_replacements(hass):
-    """Observe HA state reports independently of the frontend, every five minutes."""
-    runtime = hass.data[DOMAIN]
-    if not runtime["active"] or hass.state is not CoreState.running:
-        return
-    async with runtime["lock"]:
-        if not runtime["active"]:
-            return
-        data = runtime["data"]
-        previous = runtime["observations"]
-        observations = {}
-        events = []
-        observed = now()
-        for row in discover(hass, data):
-            key = row["id"]
-            if not row["auto_replacement_eligible"]:
-                continue
-            reading = next(r for r in row["readings"] if r["kind"] == "level")
-            state = hass.states.get(reading["entity_id"])
-            level = percentage(state.state) if state else None
-            sample = None
-            if state and level is not None and not state.attributes.get("restored") and not (row["warning"] and level >= 90):
-                sample = {"entity": state.entity_id, "level": level,
-                          "report": timestamp(state), "observed": observed}
-            latest = datetime.fromisoformat(row["replacement"]) if row["replacement"] else None
-            next_observation, event = observe(previous.get(key), sample, latest)
-            if next_observation is not None:
-                observations[key] = next_observation
-            if event:
-                events.append((key, event))
-        if events:
-            updated = deepcopy(data)
-            for key, event in events:
-                at = event["at"]
-                history = updated["replacements"].setdefault(key, [])
-                if at not in history:
-                    history.append(at)
-                    updated["replacement_evidence"].setdefault(key, {})[at] = event
-            await runtime["store"].async_save(updated)
-            data.clear()
-            data.update(updated)
-        runtime["observations"] = observations
+def visible_rows(hass, connection, rows):
+    if connection.user.is_admin:
+        return rows
+    if not hass.data[DOMAIN]["data"]["defaults"]["allow_viewers"]:
+        return []
+    inventory=hass.data[DOMAIN]["inventory"]
+    allowed=[]
+    for row in rows:
+        if row["hidden"] or not row["monitored"]:
+            continue
+        ids=inventory.groups.get(row["id"],set())
+        if not ids or not all(connection.user.permissions.check_entity(eid,POLICY_READ) for eid in ids):
+            continue
+        allowed.append({k:v for k,v in row.items() if k not in ("settings","replacement_history","replacement_events","replacement","age_days","average_life_days","completed_cycles","trend","history_points")})
+    return allowed
 
+def payload(hass, connection):
+    runtime=hass.data[DOMAIN]
+    rows=visible_rows(hass,connection,discover(hass,runtime["data"]))
+    result={"version":VERSION,"devices":rows,"readonly":not connection.user.is_admin}
+    if connection.user.is_admin:
+        result.update(defaults=runtime["data"]["defaults"], diagnostics=diagnostics(runtime))
+    return result
 
 DEVICE_PATCH = vol.Schema({
     vol.Optional("hidden"): bool, vol.Optional("favorite"): bool, vol.Optional("priority"): bool,
@@ -164,11 +166,17 @@ DEVICE_PATCH = vol.Schema({
     vol.Optional("low"): vol.Any(None, vol.All(int, vol.Range(min=0,max=100))),
     vol.Optional("critical"): vol.Any(None, vol.All(int, vol.Range(min=0,max=100))),
     vol.Optional("stale_hours"): vol.Any(None, vol.All(int, vol.Range(min=0,max=8760))),
+    vol.Optional("snooze_until"): vol.Any(None,vol.All(str,vol.Length(max=80))),
+    vol.Optional("snooze_level"): vol.Any(None,vol.All(int,vol.Range(min=0,max=100))),
 })
 DEFAULT_PATCH = vol.Schema({
     vol.Optional("low"): vol.All(int, vol.Range(min=0,max=100)),
     vol.Optional("critical"): vol.All(int, vol.Range(min=0,max=100)),
     vol.Optional("stale_hours"): vol.All(int, vol.Range(min=0,max=8760)),
+    **{vol.Optional(k):bool for k in ("notify_critical","notify_low","notify_stale","allow_viewers","battery_notes")},
+    **{vol.Optional(k):vol.All(int,vol.Range(min=1,max=8760)) for k in ("notify_hours","priority_hours")},
+    vol.Optional("digest_hours"):vol.All(int,vol.Range(min=0,max=8760)),
+    **{vol.Optional("stale_"+k):vol.All(int,vol.Range(min=0,max=8760)) for k in ("mqtt","zha","zwave_js","hue","mobile_app")},
 })
 
 async def async_setup(hass, config):
@@ -178,7 +186,14 @@ async def async_setup(hass, config):
             "devices": saved.get("devices", {}), "replacements": saved.get("replacements", {}),
             "replacement_evidence": saved.get("replacement_evidence", {})}
     lock = asyncio.Lock()
-    hass.data[DOMAIN] = {"store": store, "data": data, "lock": lock, "observations": {}, "active": False, "static_registered": False, "stop_scan": None}
+    telemetry_store=Store(hass,1,DOMAIN+".telemetry")
+    telemetry=await telemetry_store.async_load() or {}
+    telemetry={"history":telemetry.get("history",{}),"observations":telemetry.get("observations",{}),"alerts":telemetry.get("alerts",{}),"last_digest":telemetry.get("last_digest"),"cadence":telemetry.get("cadence",{})}
+    observations={k:v for k,x in telemetry["observations"].items() if (v:=decode_observation(x)) is not None}
+    hass.data[DOMAIN] = {"store": store, "data": data, "lock": lock, "observations": observations,
+        "telemetry_store":telemetry_store,"telemetry":telemetry,"dirty":False,"inventory":Inventory(hass),
+        "metrics":{"scans":0,"last_snapshot_ms":0,"last_monitor_ms":0},"active": False, "static_registered": False,
+        "stop_scan": None,"report_stops":[],"registry_stops":[],"queue":set(),"debounce":None,"started":now(),"discover":discover}
 
     def allowed(connection, msg):
         if not connection.user.is_admin:
@@ -192,9 +207,25 @@ async def async_setup(hass, config):
     @websocket_api.websocket_command({vol.Required("type"): "battery_buddy/snapshot"})
     @websocket_api.async_response
     async def snapshot(hass, connection, msg):
-        if allowed(connection, msg):
+        if not hass.data[DOMAIN]["active"]:
+            connection.send_error(msg["id"],"not_loaded","Battery Buddy is not set up.")
+            return
+        if not connection.user.is_admin and not data["defaults"]["allow_viewers"]:
+            connection.send_error(msg["id"],"unauthorized","Ask your administrator to enable read-only viewing.")
+            return
+        async with lock:
+            connection.send_result(msg["id"],payload(hass,connection))
+
+    @websocket_api.websocket_command({vol.Required("type"):"battery_buddy/history",vol.Required("device"):str})
+    @websocket_api.async_response
+    async def history(hass,connection,msg):
+        if allowed(connection,msg):
             async with lock:
-                connection.send_result(msg["id"], {"version": VERSION, "devices": discover(hass, data), "defaults": data["defaults"]})
+                rows=discover(hass,data,{msg["device"]})
+                if not rows or not rows[0]["monitored"]:
+                    connection.send_error(msg["id"],"not_found","Monitored device not found.")
+                    return
+                connection.send_result(msg["id"],hass.data[DOMAIN]["telemetry"]["history"].get(msg["device"],[]))
 
     @websocket_api.websocket_command({vol.Required("type"): "battery_buddy/save", vol.Optional("device"): str,
         vol.Optional("patch", default={}): DEVICE_PATCH, vol.Optional("defaults", default={}): DEFAULT_PATCH,
@@ -218,6 +249,9 @@ async def async_setup(hass, config):
                 connection.send_error(msg["id"], "invalid", "Device required.")
                 return
             updated["defaults"].update(msg["defaults"])
+            if msg["patch"].get("snooze_until") and dt(msg["patch"]["snooze_until"]) is None:
+                connection.send_error(msg["id"],"invalid","Snooze time must be a timezone-aware timestamp.")
+                return
             if key:
                 cfg = updated["devices"].setdefault(key, {})
                 for k, v in msg["patch"].items():
@@ -252,7 +286,8 @@ async def async_setup(hass, config):
             data.update(updated)
             if key and (set(msg["patch"]) & {"category", "battery_type", "quantity"} or "dismiss_estimate" in msg):
                 hass.data[DOMAIN]["observations"].pop(key, None)
-            connection.send_result(msg["id"], {"version": VERSION, "devices": discover(hass, data), "defaults": data["defaults"]})
+                hass.data[DOMAIN]["dirty"]=True
+            connection.send_result(msg["id"], payload(hass,connection))
 
     @websocket_api.websocket_command({
         vol.Required("type"): "battery_buddy/selection",
@@ -291,11 +326,13 @@ async def async_setup(hass, config):
             data.update(updated)
             for key in reset:
                 hass.data[DOMAIN]["observations"].pop(key, None)
-            connection.send_result(msg["id"], {"version": VERSION, "devices": discover(hass, data), "defaults": data["defaults"]})
+                hass.data[DOMAIN]["dirty"]=True
+            connection.send_result(msg["id"], payload(hass,connection))
 
     websocket_api.async_register_command(hass, snapshot)
     websocket_api.async_register_command(hass, save)
     websocket_api.async_register_command(hass, selection)
+    websocket_api.async_register_command(hass, history)
     return True
 
 async def async_setup_entry(hass, entry):
@@ -315,11 +352,29 @@ async def async_setup_entry(hass, entry):
         module_url=STATIC_URL,
         sidebar_title="Battery Buddy",
         sidebar_icon="mdi:battery-charging",
-        require_admin=True,
+        require_admin=False,
         embed_iframe=False,
     )
     runtime["active"] = True
-    runtime["observations"] = {}
+    runtime["started"]=now()
+    runtime["inventory"].dirty=True
+    runtime["inventory"].ensure()
+    bind_reports(hass)
+    @callback
+    def invalidate(_event):
+        runtime["inventory"].dirty=True
+    @callback
+    def new_entity(event):
+        state=event.data.get("new_state")
+        old=event.data.get("old_state")
+        if (state is None or old is None or state.attributes.get("device_class")!=old.attributes.get("device_class")) and ((state and state.attributes.get("device_class")=="battery") or (old and old.attributes.get("device_class")=="battery")):
+            invalidate(event)
+    runtime["registry_stops"]=[hass.bus.async_listen(event,invalidate) for event in ("entity_registry_updated","device_registry_updated","area_registry_updated","floor_registry_updated")]
+    runtime["registry_stops"].append(hass.bus.async_listen("state_changed",new_entity))
+    async def shutdown(_event):
+        async with runtime["lock"]:
+            await flush_telemetry(runtime)
+    runtime["registry_stops"].append(hass.bus.async_listen_once("homeassistant_stop",shutdown))
 
     async def scan(_time):
         await scan_replacements(hass)
@@ -334,8 +389,16 @@ async def async_unload_entry(hass, entry):
     if runtime["stop_scan"]:
         runtime["stop_scan"]()
         runtime["stop_scan"] = None
+    for stop in runtime["report_stops"]+runtime["registry_stops"]:
+        stop()
+    runtime["report_stops"]=[]
+    runtime["registry_stops"]=[]
+    if runtime["debounce"]:
+        runtime["debounce"]()
+        runtime["debounce"]=None
+    runtime["queue"].clear()
     async with runtime["lock"]:
-        runtime["observations"].clear()
+        await flush_telemetry(runtime)
     frontend.async_remove_panel(hass, PANEL_PATH)
     return True
 
