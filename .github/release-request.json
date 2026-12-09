@@ -2,5 +2,6 @@
   "version": "1.3.0",
   "phase": "isolated-upgrade-test",
   "previous_ref": "272e073162916baa2073143f4ba651bc8053298a",
-  "publish": "regular_after_pass"
+  "publish": "regular_after_pass",
+  "validation_attempt": 2
 }

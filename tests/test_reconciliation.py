@@ -44,7 +44,8 @@ class ReconciliationTests(TestCase):
         runtime={"data":{"defaults":{"notify_hours":72,"priority_hours":24,"digest_hours":0}},
                  "telemetry":{"alerts":{"other":{"at":now.isoformat(),"reason":"critical"}}},"dirty":False}
         hass=SimpleNamespace(bus=SimpleNamespace(async_fire=Mock()))
-        fn=extract(BASE/"monitor.py","update_notifications",{"persistent_notification":notifications,"alert_reason":lambda *args:None,"dt":datetime.fromisoformat,"timedelta":timedelta})
+        parse=extract(BASE/"analytics.py","dt",{"datetime":datetime})
+        fn=extract(BASE/"monitor.py","update_notifications",{"persistent_notification":notifications,"alert_reason":lambda *args:None,"dt":parse,"timedelta":timedelta})
         fn(hass,runtime,[{"id":"current"}],now,full=False)
         self.assertIn("other",runtime["telemetry"]["alerts"])
         notifications.async_dismiss.assert_not_called()

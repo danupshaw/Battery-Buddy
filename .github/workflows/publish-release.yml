@@ -52,7 +52,7 @@ jobs:
             echo "Release exists; refusing to overwrite."
             exit 1
           fi
-          parent=$(git rev-parse HEAD^)
+          parent=$(python3 -c 'import json; print(json.load(open(".github/release-request.json"))["previous_ref"])')
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$parent"
           gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Battery Buddy $version" --notes-file RELEASE_NOTES.md --latest
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$GITHUB_SHA" -F force=false
