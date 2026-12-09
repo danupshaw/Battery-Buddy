@@ -72,7 +72,7 @@ function select(options,value,fn) {
   for (const [key,label] of options) { const o=el("option","",label);o.value=key;s.append(o); }
   s.value=value;s.addEventListener("change",()=>fn(s.value));return s;
 }
-function field(label,control) { const l=el("label","field");l.append(el("span","",label),control);return l; }
+function field(label,control) { const l=el("label","field");control.setAttribute("aria-label",label);l.append(el("span","",label),control);return l; }
 function input(value,type="text") {const x=el("input");x.type=type;x.value=value??"";return x;}
 function date(value) {return value?new Date(value).toLocaleString():"Not recorded";}
 function stateText(d) {return d.level===null?(d.warning?"Low warning":d.status==="no warning"?"No warning":"—"):Number(d.level.toFixed(1))+"%";}
