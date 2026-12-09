@@ -24,7 +24,46 @@ def verify_browser_startup(source, snapshot):
                 page.locator("battery-buddy-panel-content .overview-summary").wait_for()
                 assert page.locator("battery-buddy-panel-content .overview-summary .stat").count()==6
                 assert page.evaluate("testPanel.style.getPropertyValue('--bb-palette-page')")=="#F7F3EB"
-                page.get_by_role("button",name="Settings",exact=True).click()
+                nav=page.get_by_label("Navigate to",exact=True)
+                assert nav.input_value()=="overview"
+                assert page.locator(".tabs").count()==0
+                sizes=page.locator(".overview-summary").evaluate("""grid => {
+                    const items=[...grid.querySelectorAll(".stat")].map(x=>x.getBoundingClientRect());
+                    const bounds=grid.getBoundingClientRect();
+                    return {width:bounds.width,span:items[2].right-items[0].left,height:Math.max(...items.map(x=>x.height))};
+                }""")
+                assert abs(sizes["span"]-sizes["width"])<2, sizes
+                assert sizes["height"]<=40, sizes
+                nav.select_option("manager")
+                page.locator(".view-manager .group-counts").first.wait_for()
+                assert nav.input_value()=="manager"
+                group=page.locator(".view-manager .group").first
+                heading=group.locator("summary")
+                heading.click()
+                assert not group.evaluate("el=>el.open")
+                assert "devices" in heading.inner_text() and "low" in heading.inner_text() and "critical" in heading.inner_text()
+                assert page.locator(".view-manager .group-low, .view-manager .group-critical").count()>0
+                # Update a battery reading without changing the group or row order.
+                page.evaluate("""() => {
+                    const card=testPanel.cards.get("manager");
+                    card.sort="name";card.renderList();
+                    const old=card.data;
+                    const next=JSON.parse(JSON.stringify(old));
+                    const changed=next.devices.find(d=>d.monitored!==false&&d.status==="critical");
+                    if (!changed) throw Error("Expected critical fixture");
+                    changed.status="low";
+                    card.data=next;
+                    if (!card.patchRows(old,next)) throw Error("Expected selective row update");
+                    const key=changed[card.group]||"Unknown / unassigned";
+                    const group=[...card.shadowRoot.querySelectorAll(".group[data-group-name]")].find(g=>g.dataset.groupName===key);
+                    const devices=next.devices.filter(d=>card.selected(d)&&(d[card.group]||"Unknown / unassigned")===key);
+                    const counts=group.querySelector(".group-counts").textContent;
+                    if(!counts.includes(devices.filter(d=>d.status==="low").length+" low")||
+                       !counts.includes(devices.filter(d=>d.status==="critical").length+" critical")) throw Error("Stale group counts");
+                }""")
+                nav.select_option("settings")
+                assert nav.input_value()=="settings"
+                assert nav.locator("option:checked").inner_text()=="Appearance"
                 page.locator(".appearance-settings").wait_for()
                 page.get_by_label("Light theme",exact=True).select_option("forest")
                 assert page.evaluate("testPanel.style.getPropertyValue('--bb-palette-page')")=="#F4F8F6"
@@ -36,7 +75,7 @@ def verify_browser_startup(source, snapshot):
                 assert page.evaluate("testPanel.style.getPropertyValue('--bb-palette-page')")=="#F4F8F6"
                 page.get_by_role("button",name="Restore default appearance").click()
                 assert page.evaluate("testPanel.style.getPropertyValue('--bb-palette-page')")=="#141C2B"
-                page.get_by_role("button",name="Overview",exact=True).click()
+                nav.select_option("overview")
                 page.locator(".overview-summary").wait_for()
                 assert not errors, errors
                 print(f"PASS: {engine} real browser startup, populated Overview, theme settings and switching",flush=True)

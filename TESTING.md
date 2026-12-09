@@ -136,3 +136,10 @@ Do not deliberately disable safety-critical devices for testing.
 
 - Real Chromium and WebKit must construct the panel with document.createElement, render a populated Overview, open Settings, change themes and return to Overview without an uncaught error.
 - Upgrade populated 1.3.0 data in place and verify history and settings. Confirm Marketplace and actual iPhone display separately.
+
+## 1.3.2 acceptance
+
+- At mobile width, verify six shallow status buttons fill the entire available width in two rows; check wider screens and long labels.
+- Verify dropdown-only navigation, current-page label, Appearance controls, palette retention and non-admin page restrictions.
+- Collapse Device Manager groups and verify total/low/critical labels; change a battery status and verify counts update without a full redraw. Counts reflect current filters.
+- Run both browser engines and populated migration from 1.3.1. Verify Marketplace and live phone separately.

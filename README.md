@@ -6,7 +6,18 @@
 
 Battery Buddy brings your battery-powered devices together in one place. See which batteries need attention, find the right replacement cells, and keep track of the devices that matter to you — without maintaining lists of entities or editing dashboard YAML.
 
-**Current version: 1.3.1 · Dashboard startup fix**
+**Current version: 1.3.2 · Navigation and layout refinement**
+
+## Battery Buddy 1.3.2 — Navigation and layout refinement
+
+Restart Home Assistant Core after installing the update.
+
+- Battery status buttons fill the available width while using less vertical space.
+- A single labeled Navigate to dropdown replaces the scrolling navigation bar.
+- Settings is now called Appearance, with improved heading spacing. All existing themes and preferences remain available.
+- Device Manager group headings show total devices, low batteries and critical batteries, even when collapsed.
+- Existing device settings, monitoring schedules and battery history are retained.
+
 
 ## Battery Buddy 1.3.1 — Dashboard startup fix
 
@@ -48,6 +59,8 @@ Designed for desktop, tablet and mobile, with eight built-in palette variants an
 
 ## Explore the eight views
 
+Use **Navigate to** to switch pages. In Device Manager, group headings show counts for the currently listed devices, with low and critical counts shown separately. Search and filters affect those counts.
+
 | View | What it is for |
 | --- | --- |
 | **Overview** | Your everyday battery dashboard. Switch between Normal and Compact views, group devices and use summary buttons to filter. |
@@ -56,7 +69,7 @@ Designed for desktop, tablet and mobile, with eight built-in palette variants an
 | **Device Selection** | Decide which discovered devices are shown, hidden or excluded. Search and group the list, then save your selections. |
 | **Analytics** | Discharge graphs, estimated time to critical, unusual drain and similar-device comparisons. |
 | **Diagnostics** | Actual inventory, monitoring, storage and frontend performance metrics. |
-| **Settings** | Choose light and dark palettes independently, select the primary theme, follow or override HA appearance, and preview both modes. |
+| **Appearance** | Choose light and dark palettes independently, select the primary theme, follow or override HA appearance, and preview both modes. |
 | **User Guide** | A quick, structured reference for all of Battery Buddy's features. |
 
 ## Getting started
@@ -83,7 +96,7 @@ Your saved preferences and replacement history are stored separately from the in
 
 ### Customize appearance
 
-In Settings, choose a light palette and a dark palette separately. Choose Light or Dark as your primary theme. Follow Home Assistant to switch automatically with its effective appearance mode, or always use the primary theme. Sand & Midnight defaults to both modes; primary is Light by default and serves as fallback when HA has not provided its mode. Appearance changes apply immediately to Battery Buddy only, and are stored per HA account in the current browser. Use Restore default appearance to reset them. Other browsers and devices may have different preferences.
+In Appearance, choose a light palette and a dark palette separately. Choose Light or Dark as your primary theme. Follow Home Assistant to switch automatically with its effective appearance mode, or always use the primary theme. Sand & Midnight defaults to both modes; primary is Light by default and serves as fallback when HA has not provided its mode. Appearance changes apply immediately to Battery Buddy only, and are stored per HA account in the current browser. Use Restore default appearance to reset them. Other browsers and devices may have different preferences.
 
 ### Understand your battery readings
 

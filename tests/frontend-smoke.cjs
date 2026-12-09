@@ -25,7 +25,7 @@ assert.equal(sandbox.wsError(new Error("Connection lost")).text,"Connection lost
 assert(!sandbox.wsError({}).text.includes("[object Object]"));
 console.log("Structured WebSocket error regression checks passed");
 
-assert(source.includes("overflow-x:auto;overscroll-behavior-inline:contain"));
+assert(!source.includes("this.tabs"));
 assert(source.includes(".maintenance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}"));
 assert(source.includes('this.foldSection(section,"group:"+this.group+":"+name,true)'));
 const foldCard=new sandbox.Card();foldCard.mode="overview";foldCard._hass={user:{id:"fold-test"}};foldCard.foldState.set("group:category:Climate",false);foldCard.savePreferences();
@@ -36,8 +36,11 @@ assert(source.includes('field("Full check interval (hours)",interval)'));
 assert(source.includes('this.foldSection(box,"maintenance-catalog",true)'));
 assert(source.includes('this.foldSection(section,"selection-status:"+status,true)'));
 assert(source.includes('row-gap:10px!important'));
-assert(source.includes('aria-label","Jump to view"'));
-assert(source.includes('repeat(3,minmax(0,94px))'));
+assert(source.includes('aria-label","Navigate to"'));
+assert(source.includes('repeat(3,minmax(0,1fr))'));
+assert(source.includes('min-height:36px;padding:3px 5px'));
+assert(source.includes('this.updateGroupCounts(folded,ds)'));
+assert(source.includes('this.updateGroupCounts(section,members.get(section.dataset.groupName)||[])'));
 console.log("1.3.0 layout and interval controls present");
 
 vm.runInContext("this.normalizeTheme=normalizeTheme;this.themeMode=themeMode;this.themeTokens=themeTokens;this.Panel=BatteryBuddyPanel;this.THEMES=THEMES;",sandbox);

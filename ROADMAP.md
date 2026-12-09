@@ -93,7 +93,12 @@ The owner combined all previously planned 1.0.2 through 1.5.0 features into 1.1.
 ## 1.3.1 — Dashboard startup hotfix
 - Defer host styling until after custom element construction; add real Chromium and WebKit browser startup and theme controls to release validation.
 
+## 1.3.2 — Navigation and layout refinement
+- Full-width, shallow status buttons; single labeled Navigate to dropdown; rename Settings to Appearance and remove excess heading spacing.
+- Show total, low and critical counts in Device Manager group headers; update counts during selective refreshes.
+
 ## Remaining validation and future work
+- Future appearance editor: independently customize individual colors of selected light and dark palettes (backgrounds, surfaces, accent, text and borders), with live preview, contrast safeguards and reset to the original palette. Preserve existing built-in palettes; not included in 1.3.2.
 - Verify live migration, real reporting, non-admin permissions, notification behavior, backup/restore, forecasting and performance on phones/tablets/desktop.
 - More device models and integrations as verified; tune forecasts against observed data rather than assumed precision.
 - Optional official Marketplace catalog submission after live acceptance and review. Do not claim catalog inclusion merely because custom-repository installation works.
