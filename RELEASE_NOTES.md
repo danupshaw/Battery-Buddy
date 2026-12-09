@@ -1,9 +1,9 @@
-## Battery Buddy 1.2.0 — Layout and visual refinement
+## Battery Buddy 1.3.0 — Personal appearance and smarter scheduling
 
 Back up Home Assistant before updating and restart Core after installation.
 
-- Swipe through a single compact navigation row on phones instead of wrapped tabs.
-- Enjoy smaller display controls, less visual clutter and clearer foreground/background contrast in light and dark themes.
-- Maintenance uses a balanced two-by-two summary on phones.
-- Expand or collapse device groups, settings, Maintenance summaries, history, longevity and analytics sections; your browser remembers your choices.
-- Existing monitoring, analytics, diagnostics and saved settings remain in place. Event-driven monitoring still runs alongside a five-minute reconciliation check.
+- New Settings view with four independently selectable light and dark palettes: Coastal Slate, Forest Teal, Sand & Midnight, and Indigo Mist.
+- Sand & Midnight is the default. Follow Home Assistant's light/dark mode or always use your chosen primary theme. Live previews and browser-specific preferences make customization easy.
+- Full background battery reconciliation now defaults to every 24 hours, adjustable in whole hours under Device Manager → Global thresholds. Battery-report events still trigger targeted monitoring, and history is saved independently.
+- Added a visible Views dropdown alongside swipe navigation, narrower status tiles, spacing between groups, and additional collapsible summaries and selection/catalog sections.
+- Existing device selections, thresholds, replacement history, analytics and original fox branding are preserved. No prerelease setting is required.

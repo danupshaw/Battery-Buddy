@@ -81,6 +81,15 @@ The owner combined all previously planned 1.0.2 through 1.5.0 features into 1.1.
 - Preserve monitoring logic, five-minute reconciliation, stored data and original fox artwork.
 - Regular numbered release, matching reader-friendly Settings update summary and populated upgrade validation.
 
+## 1.3.0 — Monitoring, layout and personal appearance
+
+- Set full reconciliation to 24 hours by default; accept 1–8760 whole hours, with immediate rescheduling and no Core restart. Keep targeted event monitoring active. Rebuild discovery on registry changes and persist event history independently of full scans.
+- Show the current interval and last successful full check in Diagnostics. Time-based stale checks, scheduled digests and reminders without fresh reports are evaluated on full reconciliation.
+- Add spacing between expanded and collapsed mobile groups, compact the battery status tiles, and allow status summaries, selection status/category groups and the maintenance catalog to collapse.
+- Keep swipe navigation, with a persistent Views dropdown as an obvious alternative.
+- Add Settings appearance engine: four independently selectable light and dark palettes, Sand & Midnight defaults, HA-follow or primary override, live previews and per-account/browser persistence.
+- Validate populated upgrade from 1.2.0 and publish regular numbered release; verify Marketplace and live visual acceptance separately.
+
 ## Remaining validation and future work
 - Verify live migration, real reporting, non-admin permissions, notification behavior, backup/restore, forecasting and performance on phones/tablets/desktop.
 - More device models and integrations as verified; tune forecasts against observed data rather than assumed precision.

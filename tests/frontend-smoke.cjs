@@ -31,3 +31,36 @@ assert(source.includes('this.foldSection(section,"group:"+this.group+":"+name,tr
 const foldCard=new sandbox.Card();foldCard.mode="overview";foldCard._hass={user:{id:"fold-test"}};foldCard.foldState.set("group:category:Climate",false);foldCard.savePreferences();
 const foldReload=new sandbox.Card();foldReload.mode="overview";foldReload._hass=foldCard._hass;foldReload.loadPreferences();assert.equal(foldReload.foldState.get("group:category:Climate"),false);
 console.log("Responsive layout and disclosure preference checks passed");
+
+assert(source.includes('field("Full check interval (hours)",interval)'));
+assert(source.includes('this.foldSection(box,"maintenance-catalog",true)'));
+assert(source.includes('this.foldSection(section,"selection-status:"+status,true)'));
+assert(source.includes('row-gap:10px!important'));
+assert(source.includes('aria-label","Jump to view"'));
+assert(source.includes('repeat(3,minmax(0,94px))'));
+console.log("1.3.0 layout and interval controls present");
+
+vm.runInContext("this.normalizeTheme=normalizeTheme;this.themeMode=themeMode;this.themeTokens=themeTokens;this.Panel=BatteryBuddyPanel;this.THEMES=THEMES;",sandbox);
+const norm=sandbox.normalizeTheme, mode=sandbox.themeMode, tokens=sandbox.themeTokens;
+assert.equal(norm().light,"sand");assert.equal(norm().dark,"sand");
+for(const id of Object.keys(sandbox.THEMES)){
+ for(const appearance of ["light","dark"]){
+  const p={light:id,dark:id,primary:appearance,control:"primary"};
+  assert.equal(tokens(p,{}).mode,appearance);
+  assert.equal(tokens(p,{}).vars["--bb-palette-section"],sandbox.THEMES[id][appearance][1]);
+ }
+}
+const mixed={light:"forest",dark:"indigo",primary:"dark",control:"ha"};
+assert.equal(tokens(mixed,{themes:{darkMode:false}}).vars["--bb-palette-section"],"#DCEDE7");
+assert.equal(tokens(mixed,{themes:{darkMode:true}}).vars["--bb-palette-section"],"#292D45");
+assert.equal(mode({...mixed,control:"primary"},{themes:{darkMode:false}}),"dark");
+assert.equal(mode(mixed,{}),"dark");
+assert.equal(norm({light:"__proto__",dark:"unknown"}).light,"sand");
+const panel=Object.create(sandbox.Panel.prototype);
+panel._hass={user:{id:"appearance-user"},themes:{darkMode:false}};
+const css=new Map();panel.style={setProperty:(k,v)=>css.set(k,v)};
+panel.setThemePreferences(mixed);assert.equal(css.get("--bb-palette-section"),"#DCEDE7");
+panel._hass.themes.darkMode=true;panel.applyTheme();assert.equal(css.get("--bb-palette-section"),"#292D45");
+const other=Object.create(sandbox.Panel.prototype);other._hass=panel._hass;other.loadTheme();assert.equal(other.themePrefs.light,"forest");assert.equal(other.themePrefs.dark,"indigo");
+other._hass={user:{id:"different"}};other.loadTheme();assert.equal(other.themePrefs.light,"sand");
+console.log("All eight theme variants, independent choices, HA switching, override, storage and fallback checks passed");

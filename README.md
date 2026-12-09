@@ -6,18 +6,17 @@
 
 Battery Buddy brings your battery-powered devices together in one place. See which batteries need attention, find the right replacement cells, and keep track of the devices that matter to you — without maintaining lists of entities or editing dashboard YAML.
 
-**Current version: 1.2.0 · Layout and visual refinement**
+**Current version: 1.3.0 · Personal appearance and smarter scheduling**
 
-## Battery Buddy 1.2.0 — Layout and visual refinement
+## Battery Buddy 1.3.0 — Personal appearance and smarter scheduling
 
 Back up Home Assistant before updating and restart Core after installation.
 
-- Swipe through a single compact navigation row on phones instead of wrapped tabs.
-- Enjoy smaller display controls, less visual clutter and clearer foreground/background contrast in light and dark themes.
-- Maintenance uses a balanced two-by-two summary on phones.
-- Expand or collapse device groups, settings, Maintenance summaries, history, longevity and analytics sections; your browser remembers your choices.
-- Existing monitoring, analytics, diagnostics and saved settings remain in place. Event-driven monitoring still runs alongside a five-minute reconciliation check.
-
+- New Settings view with four independently selectable light and dark palettes: Coastal Slate, Forest Teal, Sand & Midnight, and Indigo Mist.
+- Sand & Midnight is the default. Follow Home Assistant's light/dark mode or always use your chosen primary theme. Live previews and browser-specific preferences make customization easy.
+- Full background battery reconciliation now defaults to every 24 hours, adjustable in whole hours under Device Manager → Global thresholds. Battery-report events still trigger targeted monitoring, and history is saved independently.
+- Added a visible Views dropdown alongside swipe navigation, narrower status tiles, spacing between groups, and additional collapsible summaries and selection/catalog sections.
+- Existing device selections, thresholds, replacement history, analytics and original fox branding are preserved. No prerelease setting is required.
 
 <!-- ha-marketplace:exclude-start -->
 [Open Battery Buddy in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
@@ -36,9 +35,9 @@ Back up Home Assistant before updating and restart Core after installation.
 - **Track battery life.** Automatically estimate replacements from battery reports and review completed replacement intervals.
 - **Find help in the app.** The built-in User Guide explains each view, setting and status label.
 
-Designed for desktop, tablet and mobile, with support for Home Assistant's light and dark themes.
+Designed for desktop, tablet and mobile, with eight built-in palette variants and independent appearance settings.
 
-## Explore the seven views
+## Explore the eight views
 
 | View | What it is for |
 | --- | --- |
@@ -48,6 +47,7 @@ Designed for desktop, tablet and mobile, with support for Home Assistant's light
 | **Device Selection** | Decide which discovered devices are shown, hidden or excluded. Search and group the list, then save your selections. |
 | **Analytics** | Discharge graphs, estimated time to critical, unusual drain and similar-device comparisons. |
 | **Diagnostics** | Actual inventory, monitoring, storage and frontend performance metrics. |
+| **Settings** | Choose light and dark palettes independently, select the primary theme, follow or override HA appearance, and preview both modes. |
 | **User Guide** | A quick, structured reference for all of Battery Buddy's features. |
 
 ## Getting started
@@ -72,6 +72,10 @@ Your saved preferences and replacement history are stored separately from the in
 
 ## Make Battery Buddy work for your home
 
+### Customize appearance
+
+In Settings, choose a light palette and a dark palette separately. Choose Light or Dark as your primary theme. Follow Home Assistant to switch automatically with its effective appearance mode, or always use the primary theme. Sand & Midnight defaults to both modes; primary is Light by default and serves as fallback when HA has not provided its mode. Appearance changes apply immediately to Battery Buddy only, and are stored per HA account in the current browser. Use Restore default appearance to reset them. Other browsers and devices may have different preferences.
+
 ### Understand your battery readings
 
 | Label | Meaning |
@@ -84,7 +88,7 @@ Your saved preferences and replacement history are stored separately from the in
 | Invalid | Malformed or out-of-range battery value. |
 | Stale / missing | A reporting or availability issue that may need investigation. |
 
-Thresholds can be changed globally or per device. Stale-report detection defaults to 168 hours; set it to zero to disable that age check.
+Thresholds can be changed globally or per device. Set the full reconciliation interval in Device Manager → Global thresholds (1–8760 whole hours; 168 hours is one week). Changing the interval reschedules the check without restarting. Live battery-report events continue independently. Time-based stale checks and scheduled summaries are evaluated during full reconciliation. Stale-report detection defaults to 168 hours; set it to zero to disable that age check.
 
 ### Choose what to monitor
 
@@ -114,7 +118,7 @@ Administrators can enable read-only Overview access for non-admins. The server c
 
 ## Automatic replacement detection
 
-No manual replacement logging is needed. Home Assistant responds to relevant battery state changes and unchanged reports, with five-minute cached reconciliation, even when the panel is closed.
+No manual replacement logging is needed. Home Assistant responds to relevant battery state changes and unchanged reports, with configurable full reconciliation (24 hours by default), even when the panel is closed.
 
 - A valid previous reading at or below 25%, followed by at least 90% and a rise of at least 50 percentage points, creates a candidate.
 - A separate report at or above 90%, at least one minute later and within 14 days, confirms the estimate. Repeated polling of the same report does not count.
