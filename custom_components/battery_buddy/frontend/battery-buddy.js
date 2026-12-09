@@ -1,5 +1,5 @@
-/* Battery Buddy 1.3.4 — local Home Assistant sidebar panel */
-const VERSION = "1.3.4";
+/* Battery Buddy 1.3.5 — local Home Assistant sidebar panel */
+const VERSION = "1.3.5";
 // Battery Buddy palettes are scoped to this panel; never modify HA's global theme.
 const THEMES=Object.freeze({
   coastal:{name:"Coastal Slate",light:["#F2F7F9","#E2EEF3","#FFFFFF","#087C9E","#183141","#B7CCD7"],dark:["#101B24","#1C303E","#263F4E","#66D4EB","#E9F3F8","#385464"]},
@@ -74,6 +74,29 @@ function select(options,value,fn) {
 }
 function field(label,control) { const l=el("label","field");control.setAttribute("aria-label",label);l.append(el("span","",label),control);return l; }
 function input(value,type="text") {const x=el("input");x.type=type;x.value=value??"";return x;}
+// Reuse exact existing labels; normalize only newly typed values, never silently rename existing groups.
+function overrideKey(value){return value.trim().replace(/\s+/g," ").toLowerCase();}
+function overridePicker(label,current,automatic,values){
+  const existing=[...new Set([...values,current].filter(v=>typeof v==="string"&&v.trim()))].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
+  const wrapper=el("div","override-picker");
+  const custom=input("");custom.maxLength=80;custom.placeholder="Enter a new value";custom.required=true;
+  const customField=field(label==="Device category override"?"New device category":"New battery type",custom);
+  customField.hidden=true;
+  const dropdown=select([["auto","Automatic"+(automatic?" ("+automatic+")":"")],...existing.map(v=>["existing:"+v,v]),["custom","Add new…"]],current?"existing:"+current:"auto",value=>{
+    customField.hidden=value!=="custom";custom.disabled=value!=="custom";
+    if(value==="custom")custom.focus();
+  });
+  custom.disabled=true;
+  wrapper.append(field(label,dropdown),customField);
+  return {element:wrapper,value(){
+    if(dropdown.value==="auto")return "";
+    if(dropdown.value.startsWith("existing:"))return dropdown.value.slice(9);
+    const typed=custom.value.trim().replace(/\s+/g," ");
+    custom.setCustomValidity(typed?"":"Enter a value or select Automatic.");
+    if(!custom.reportValidity())return null;
+    return existing.find(v=>overrideKey(v)===overrideKey(typed))??typed;
+  }};
+}
 function date(value) {return value?new Date(value).toLocaleString():"Not recorded";}
 function stateText(d) {return d.level===null?(d.warning?"Low warning":d.status==="no warning"?"No warning":"—"):Number(d.level.toFixed(1))+"%";}
 function groupKey(d,key){return key==="none"?"All devices":d[key]||"Unknown / unassigned";}
@@ -436,9 +459,11 @@ class BatteryBuddyCard extends HTMLElement {
   }
   editor(d,cancel=()=>{this.edit=null;this.renderList();}){
     const box=el("div","editor"),s=d.settings||{};
-    const cat=input(s.category||"");cat.placeholder=d.suggested_category;
+    const devices=this.data.devices;
+    const cat=overridePicker("Device category override",s.category||"",d.suggested_category,devices.flatMap(x=>[x.category,x.suggested_category,x.settings?.category]));
+
     const zone=input(s.zone||"");zone.placeholder=d.zone;
-    const type=input(s.battery_type||"");type.placeholder=d.battery_type||"Unknown";
+    const type=overridePicker("Battery type override",s.battery_type||"",s.battery_type?"":(d.battery_type||"Unknown"),devices.flatMap(x=>[x.battery_type,x.settings?.battery_type]));
     const qty=input(s.quantity??"","number");qty.min=1;qty.max=100;qty.placeholder=d.quantity||"Unknown";
     const low=input(s.low??"","number"),crit=input(s.critical??"","number"),stale=input(s.stale_hours??"","number");
     low.min=crit.min=stale.min=0;low.max=crit.max=100;stale.max=8760;
@@ -447,11 +472,11 @@ class BatteryBuddyCard extends HTMLElement {
     const snoozeHours=input("","number");snoozeHours.min=1;snoozeHours.max=8760;snoozeHours.placeholder="Hours";
     const snoozeLevel=input(s.snooze_level??"","number");snoozeLevel.min=0;snoozeLevel.max=100;
     const nullable=x=>x.value===""?null:Number(x.value);
-    box.append(field("Device category override",cat),field("Zone override",zone),field("Physical battery type",type),field("Quantity",qty),
+    box.append(cat.element,field("Zone override",zone),type.element,field("Quantity",qty),
       field("Low % (blank = global)",low),field("Critical % (blank = global)",crit),field("Stale hours (0 = disabled)",stale),field("Priority device",priority));
     box.append(field("Snooze battery warnings for hours",snoozeHours),field("Or until battery reaches %",snoozeLevel),el("p","muted",s.snooze_until?"Snoozed until "+date(s.snooze_until):s.snooze_level!=null?"Snoozed above "+s.snooze_level+"%":"Warnings not snoozed"));
     const actions=el("div","actions");
-    actions.append(button("Save settings",()=>this.save({device:d.id,patch:{category:cat.value,zone:zone.value,battery_type:type.value,quantity:nullable(qty),low:nullable(low),critical:nullable(crit),stale_hours:nullable(stale),priority:priority.checked}})),
+    actions.append(button("Save settings",()=>{const category=cat.value(),battery_type=type.value();if(category===null||battery_type===null)return;this.save({device:d.id,patch:{category,zone:zone.value,battery_type,quantity:nullable(qty),low:nullable(low),critical:nullable(crit),stale_hours:nullable(stale),priority:priority.checked}});}),
       button("Snooze by time",()=>{const hours=Number(snoozeHours.value);if(Number.isInteger(hours)&&hours>=1&&hours<=8760)this.save({device:d.id,patch:{snooze_until:new Date(Date.now()+hours*3600000).toISOString(),snooze_level:null}});}),
       button("Snooze by battery level",()=>{const level=Number(snoozeLevel.value);if(snoozeLevel.value!==""&&Number.isInteger(level)&&level>=0&&level<=100)this.save({device:d.id,patch:{snooze_level:level,snooze_until:null}});}),
       button("Clear snooze",()=>this.save({device:d.id,patch:{snooze_until:null,snooze_level:null}})),button("Cancel",cancel));box.append(actions);
@@ -644,8 +669,8 @@ class BatteryBuddyCard extends HTMLElement {
     ]);
     block("3 · Device Manager",[
       ["Edit device / Close editor","Click once to open the inline settings, and again to close. The chevron indicates the state. Save settings applies changes; Cancel or closing discards unsaved edits."],
-      ["Device category and zone","Override automatic classification or zone grouping if needed."],
-      ["Battery type and quantity","Set the physical cell type and number of cells. Unknown types remain unknown until confirmed."],
+      ["Device category and zone","Choose Automatic, an existing category, or Add new… to enter a custom category. Matching existing names ignores capitalization and extra spaces when adding a new value. Override zone grouping if needed."],
+      ["Battery type and quantity","Choose Automatic, a battery type already used by a discovered device, or Add new… to enter a confirmed type. Set the number of cells separately. Unknown types remain unknown until confirmed."],
       ["Thresholds and priority","Global defaults apply unless overridden for a device. Critical cannot exceed low. A stale interval of zero disables that age check."],
       ["Favorite / Hide from Overview","Favorite adds the star and Favorites filter. Hide from Overview removes the device from Overview while retaining it in Maintenance and Device Manager."]
     ]);
@@ -688,7 +713,7 @@ class BatteryBuddyCard extends HTMLElement {
       .header,.device-head,.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
       .header{justify-content:space-between;margin-bottom:12px}
       .controls,.editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px;margin:12px 0;align-items:end}
-      .field{display:grid;gap:5px;min-width:0;font-size:.83rem;color:var(--secondary-text-color)}
+      .field{display:grid;gap:5px;min-width:0;font-size:.83rem;color:var(--secondary-text-color)}.override-picker{display:grid;gap:8px;min-width:0;align-self:start}.override-picker .field[hidden]{display:none}.override-picker select,.override-picker input{width:100%;min-width:0;box-sizing:border-box}
       input,select,button{font:inherit;color:var(--primary-text-color);background:var(--card-background-color,var(--ha-card-background));border:1px solid var(--divider-color);border-radius:8px;padding:9px;min-height:40px;box-sizing:border-box}
       button{cursor:pointer;color:var(--primary-color);font-weight:500}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary-color)}
       input,select{width:100%;min-width:0}input[type=checkbox]{width:20px;min-height:20px}

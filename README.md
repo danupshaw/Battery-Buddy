@@ -6,7 +6,17 @@
 
 Battery Buddy brings your battery-powered devices together in one place. See which batteries need attention, find the right replacement cells, and keep track of the devices that matter to you — without maintaining lists of entities or editing dashboard YAML.
 
-**Current version: 1.3.4 · Device Selection layout refinement**
+**Current version: 1.3.5 · Easier device overrides**
+
+## Battery Buddy 1.3.5 — Easier device overrides
+
+Restart Home Assistant Core after installing the update.
+
+- Device category and battery type overrides now offer existing values in dropdowns instead of requiring manual typing.
+- Choose Automatic to remove an override, or Add new… to enter a new category or confirmed battery type.
+- Newly entered names reuse an existing matching value regardless of capitalization or extra whitespace, helping prevent duplicate groups.
+- The same controls are available when editing a device from Maintenance. Existing saved overrides, settings and battery history are retained.
+
 
 ## Battery Buddy 1.3.4 — Device Selection layout refinement
 

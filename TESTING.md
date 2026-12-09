@@ -155,3 +155,8 @@ Do not deliberately disable safety-critical devices for testing.
 - Verify bulk dropdown and fixed two-column save/discard row at 320, 390 and 1024 pixel widths in Chromium and WebKit.
 - Verify all three bulk actions stage only matching devices; no matches disables the dropdown, and discard restores the prior selection. Preserve existing save confirmation for priority devices.
 - Repeat header, footer, group counts, theme and populated upgrade checks.
+
+## 1.3.5 acceptance
+
+- Verify existing category/battery options, saved override selection, Automatic clearing, custom entry, blank rejection and duplicate-name reuse in the real browser editor.
+- Verify Maintenance exposes the same shared controls. Repeat populated upgrade and existing responsive, theme, and selection tests in both browser engines.

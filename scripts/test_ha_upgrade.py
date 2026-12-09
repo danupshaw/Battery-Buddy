@@ -13,7 +13,7 @@ import websocket
 
 BASE="http://127.0.0.1:18123"
 IMAGE="ghcr.io/home-assistant/home-assistant:2026.11.0"
-OLD="78c2be91bea6e0af444ca005c1ae3f73368ebb6d"
+OLD="36bb9864c14cc68d35706c5bf35275e4afa21369"
 NAME="battery-buddy-migration"
 CONFIG=Path(tempfile.mkdtemp(prefix="bb-migration-"))
 ROOT=Path(__file__).resolve().parents[1]
@@ -82,7 +82,7 @@ def by_id(snapshot):
 
 def main():
     global TOKEN
-    print("Creating isolated HA Core 2026.11.0 test, starting Battery Buddy 1.3.3",flush=True)
+    print("Creating isolated HA Core 2026.11.0 test, starting Battery Buddy 1.3.4",flush=True)
     (CONFIG/"configuration.yaml").write_text("default_config:\nlogger:\n  default: warning\n")
     archive=subprocess.check_output(["git","archive",OLD,str(COMPONENT)],cwd=ROOT)
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
@@ -98,10 +98,10 @@ def main():
         flow=request("/api/config/config_entries/flow/"+flow["flow_id"],{},TOKEN)
     assert flow["type"]=="create_entry",flow.get("type")
     states()
-    snapshot("1.3.3")
+    snapshot("1.3.4")
     ws_call("battery_buddy/save",device=IDS[0],patch={"battery_type":"CR2450","quantity":1,"favorite":True,"priority":True},replace=True,defaults={"low":30,"critical":9,"stale_hours":96})
     ws_call("battery_buddy/selection",changes={IDS[1]:"hidden",IDS[2]:"excluded"})
-    before=snapshot("1.3.3")
+    before=snapshot("1.3.4")
     original=by_id(before)
     assert all(x in original for x in IDS)
     assert len(original[IDS[0]]["replacement_history"])==1
@@ -120,7 +120,7 @@ def main():
     shutil.copytree(ROOT/COMPONENT,CONFIG/COMPONENT)
     start()
     states()
-    after=snapshot("1.3.4")
+    after=snapshot("1.3.5")
     old_samples=ws_call("battery_buddy/history",device=IDS[0])
     assert all(any(x["last_at"]==p["last_at"] and x["last"]==p["last"] for x in old_samples) for p in before_history), "Existing telemetry lost"
     updated=by_id(after)
@@ -136,14 +136,14 @@ def main():
         saved=ws_call("battery_buddy/save",defaults={"reconcile_hours":interval})
         assert saved["defaults"]["reconcile_hours"]==interval
     print("PASS: configurable whole-hour reconciliation and 24-hour default.",flush=True)
-    asset=requests.get(BASE+"/battery_buddy_static/1.3.4/battery-buddy.js",headers={"Authorization":"Bearer "+TOKEN},timeout=20)
+    asset=requests.get(BASE+"/battery_buddy_static/1.3.5/battery-buddy.js",headers={"Authorization":"Bearer "+TOKEN},timeout=20)
     asset.raise_for_status()
-    assert 'const VERSION = "1.3.4";' in asset.text
+    assert 'const VERSION = "1.3.5";' in asset.text
     assert "data:image/png;base64," in asset.text
     assert "Sand & Midnight" in asset.text and "Always use primary theme" in asset.text
     from test_browser_startup import verify_browser_startup
-    verify_browser_startup(asset.text, snapshot("1.3.4"))
-    print("PASS: in-place 1.3.3 → 1.3.4 migration, identical old device settings/history and matching frontend; alerts/viewers disabled.",flush=True)
+    verify_browser_startup(asset.text, snapshot("1.3.5"))
+    print("PASS: in-place 1.3.4 → 1.3.5 migration, identical old device settings/history and matching frontend; alerts/viewers disabled.",flush=True)
     # Test the actual event-driven listener after the documented startup grace.
     time.sleep(65)
     states(6)
@@ -152,12 +152,12 @@ def main():
         if history and history[-1]["last"]==6: break
         time.sleep(2)
     else: raise AssertionError("No fresh event-driven history sample")
-    assert by_id(snapshot("1.3.4"))[IDS[0]]["replacement_history"]==original[IDS[0]]["replacement_history"]
+    assert by_id(snapshot("1.3.5"))[IDS[0]]["replacement_history"]==original[IDS[0]]["replacement_history"]
     print("PASS: new history recorded under the same device identity while old replacement history remains.",flush=True)
     stop()
     start()
     states(6)
-    snapshot("1.3.4")
+    snapshot("1.3.5")
     history=ws_call("battery_buddy/history",device=IDS[0])
     assert history and history[-1]["last"]==6
     print("PASS: telemetry persisted across a second real Core restart.",flush=True)

@@ -95,6 +95,62 @@ def verify_browser_startup(source, snapshot):
                     if(!counts.includes(devices.filter(d=>d.status==="low").length+" low")||
                        !counts.includes(devices.filter(d=>d.status==="critical").length+" critical")) throw Error("Stale group counts");
                 }""")
+                # Exercise the actual shared inline editor without writing to a live installation.
+                fixture=page.evaluate("""() => {
+                    const card=testPanel.cards.get("manager");
+                    const d=card.data.devices.find(d=>card.selected(d)&&d.settings?.battery_type);
+                    if(!d)throw Error("Expected saved battery override fixture");
+                    const row=[...card.shadowRoot.querySelectorAll("article[data-device-id]")].find(r=>r.dataset.deviceId===d.id);
+                    row.closest("details").open=true;
+                    row.querySelector(".edit-toggle").click();
+                    window.testSaved=[];
+                    card.save=async payload=>window.testSaved.push(payload);
+                    return {category:d.category,battery:d.settings.battery_type,override:d.settings.category||""};
+                }""")
+                category=page.get_by_label("Device category override",exact=True)
+                battery=page.get_by_label("Battery type override",exact=True)
+                category.wait_for()
+                assert category.input_value()==("existing:"+fixture["override"] if fixture["override"] else "auto")
+                assert battery.input_value()=="existing:"+fixture["battery"]
+                assert category.locator("option").evaluate_all("opts=>opts.map(o=>o.value)").count("existing:"+fixture["category"])==1
+                save_override=page.get_by_role("button",name="Save settings",exact=True)
+                category.select_option("existing:"+fixture["category"])
+                save_override.click()
+                assert page.evaluate("testSaved.at(-1).patch.category")==fixture["category"]
+                category.select_option("custom")
+                new_category=page.get_by_label("New device category",exact=True)
+                new_category.fill("  "+fixture["category"].lower()+"  ")
+                battery.select_option("custom")
+                new_battery=page.get_by_label("New battery type",exact=True)
+                new_battery.fill("  "+fixture["battery"].lower()+"  ")
+                save_override.click()
+                assert page.evaluate("testSaved.at(-1).patch.category")==fixture["category"]
+                assert page.evaluate("testSaved.at(-1).patch.battery_type")==fixture["battery"]
+                new_category.fill("Test custom category")
+                new_battery.fill("Test custom cell")
+                save_override.click()
+                assert page.evaluate("testSaved.at(-1).patch.category")=="Test custom category"
+                assert page.evaluate("testSaved.at(-1).patch.battery_type")=="Test custom cell"
+                count=page.evaluate("testSaved.length")
+                new_category.fill("   ")
+                save_override.click()
+                assert page.evaluate("testSaved.length")==count
+                category.select_option("auto")
+                battery.select_option("auto")
+                assert not new_category.is_visible() and not new_battery.is_visible()
+                save_override.click()
+                assert page.evaluate("testSaved.at(-1).patch.category")=="" and page.evaluate("testSaved.at(-1).patch.battery_type")==""
+                page.get_by_role("button",name="Cancel",exact=True).click()
+                nav.select_option("maintenance")
+                page.locator(".catalog-edit-toggle").first.wait_for(state="attached")
+                page.evaluate("""() => {
+                    const card=testPanel.cards.get("maintenance");
+                    const toggle=card.shadowRoot.querySelector(".catalog-edit-toggle");
+                    for(let n=toggle.parentElement;n;n=n.parentElement)if(n.tagName==="DETAILS")n.open=true;
+                    toggle.click();
+                }""")
+                page.get_by_label("Battery type override",exact=True).wait_for()
+                page.get_by_label("Device category override",exact=True).wait_for()
                 nav.select_option("selection")
                 bulk=page.get_by_label("Bulk actions for matching devices",exact=True)
                 bulk.wait_for()
