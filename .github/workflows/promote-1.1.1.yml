@@ -1,0 +1,39 @@
+name: Promote tested Battery Buddy 1.1.1
+on:
+  push:
+    branches: ['promotion/1.1.1']
+    paths: ['.github/workflows/promote-1.1.1.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify exact tested release and publish as regular release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          tested="04efbd2759e62fac302d4cf08a5f97eba46cfe0a"
+          old="99c4282b70f412f70b56904080dce104be4a905b"
+          run=$(gh api "repos/$repo/actions/runs/48121824443")
+          test "$(jq -r .head_sha <<<"$run")" = "$tested"
+          test "$(jq -r .conclusion <<<"$run")" = success
+          test "$(gh api "repos/$repo/git/ref/tags/1.1.1" --jq .object.sha)" = "$tested"
+          test "$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)" = "$old"
+          cat > /tmp/bb-notes.md <<'NOTES'
+          Battery Buddy 1.1.1 — regular release
+
+          Includes the full 1.1.0 roadmap: cached and event-driven monitoring, battery analytics, persistent telemetry, optional notifications and snoozes, read-only viewing, display preferences and diagnostics. Fixes mobile editor scrolling and structured WebSocket error messages.
+
+          Validated: 25 Python tests, frontend smoke and error regression checks, version and icon checks, populated disposable HA Core upgrade from 1.0.1 to 1.1.1 preserving settings and replacement history, new telemetry under the same device identity, and telemetry persistence across a second restart.
+
+          Update normally through Marketplace; no prerelease setting is required. Make a current backup and restart Core after installation. Notifications and non-admin data access are off by default. Live Marketplace upgrade and iPhone visual acceptance remain pending; the underlying cause of the original WebSocket error is not yet established.
+          NOTES
+          gh release edit 1.1.1 --repo "$repo" --prerelease=false --latest --title "Battery Buddy 1.1.1" --notes-file /tmp/bb-notes.md
+          gh api --method PATCH "repos/$repo/git/refs/heads/main" -f sha="$tested" -F force=false
+          gh release view 1.1.1 --repo "$repo" --json tagName,isDraft,isPrerelease,url
+          test "$(gh api "repos/$repo/releases/latest" --jq .tag_name)" = 1.1.1
+          test "$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)" = "$tested"
