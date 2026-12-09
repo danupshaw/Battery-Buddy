@@ -1,9 +1,8 @@
-## Battery Buddy 1.3.2 — Navigation and layout refinement
+## Battery Buddy 1.3.3 — Final layout refinements
 
 Restart Home Assistant Core after installing the update.
 
-- Battery status buttons fill the available width while using less vertical space.
-- A single labeled Navigate to dropdown replaces the scrolling navigation bar.
-- Settings is now called Appearance, with improved heading spacing. All existing themes and preferences remain available.
-- Device Manager group headings show total devices, low batteries and critical batteries, even when collapsed.
-- Existing device settings, monitoring schedules and battery history are retained.
+- The current version appears at the right of the Battery Buddy title on every page.
+- Added spacing above the version footer so it no longer sits against the last device group.
+- Overview group headings now display total devices, low batteries and critical batteries, just like Device Manager, including when collapsed.
+- Existing appearance preferences, monitoring settings and battery history are retained.

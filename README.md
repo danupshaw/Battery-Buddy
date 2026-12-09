@@ -6,7 +6,17 @@
 
 Battery Buddy brings your battery-powered devices together in one place. See which batteries need attention, find the right replacement cells, and keep track of the devices that matter to you — without maintaining lists of entities or editing dashboard YAML.
 
-**Current version: 1.3.2 · Navigation and layout refinement**
+**Current version: 1.3.3 · Final layout refinements**
+
+## Battery Buddy 1.3.3 — Final layout refinements
+
+Restart Home Assistant Core after installing the update.
+
+- The current version appears at the right of the Battery Buddy title on every page.
+- Added spacing above the version footer so it no longer sits against the last device group.
+- Overview group headings now display total devices, low batteries and critical batteries, just like Device Manager, including when collapsed.
+- Existing appearance preferences, monitoring settings and battery history are retained.
+
 
 ## Battery Buddy 1.3.2 — Navigation and layout refinement
 
@@ -59,7 +69,7 @@ Designed for desktop, tablet and mobile, with eight built-in palette variants an
 
 ## Explore the eight views
 
-Use **Navigate to** to switch pages. In Device Manager, group headings show counts for the currently listed devices, with low and critical counts shown separately. Search and filters affect those counts.
+Use **Navigate to** to switch pages. In Overview and Device Manager, group headings show counts for the currently listed devices, with low and critical counts shown separately. Search and filters affect those counts.
 
 | View | What it is for |
 | --- | --- |

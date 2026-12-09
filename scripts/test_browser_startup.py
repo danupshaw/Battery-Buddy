@@ -34,6 +34,40 @@ def verify_browser_startup(source, snapshot):
                 }""")
                 assert abs(sizes["span"]-sizes["width"])<2, sizes
                 assert sizes["height"]<=40, sizes
+                assert page.locator(".header-version").inner_text()=="v"+snapshot["version"]
+                header=page.locator(".top").evaluate("""h => {
+                    const a=h.querySelector(".title").getBoundingClientRect(), b=h.querySelector(".header-version").getBoundingClientRect(), box=h.getBoundingClientRect();
+                    return {left:a.right,right:b.left,versionRight:b.right,headerRight:box.right,titleTop:a.top,titleBottom:a.bottom,versionTop:b.top,versionBottom:b.bottom};
+                }""")
+                assert header["right"]>=header["left"] and header["headerRight"]>=header["versionRight"], header
+                assert header["versionTop"]<header["titleBottom"] and header["versionBottom"]>header["titleTop"], header
+                assert page.locator(".view-overview .version-footer").evaluate("el=>parseFloat(getComputedStyle(el).marginTop)")>=12
+                page.locator(".view-overview .group-counts").first.wait_for()
+                page.evaluate("""() => {
+                    const card=testPanel.cards.get("overview");
+                    card.sort="name";card.renderList();
+                    const old=card.data;
+                    const next=JSON.parse(JSON.stringify(old));
+                    const visible=old.devices.filter(d=>card.selected(d));
+                    const check=(data)=>{
+                        for(const group of card.shadowRoot.querySelectorAll(".group[data-group-name]")){
+                            const members=data.devices.filter(d=>card.selected(d)&&(d[card.group]||"Unknown / unassigned")===group.dataset.groupName);
+                            const labels=[...group.querySelector(".group-counts").children].map(n=>n.textContent);
+                            const expected=[members.length+" devices",members.filter(d=>d.status==="low").length+" low",members.filter(d=>d.status==="critical").length+" critical"];
+                            if(JSON.stringify(labels)!==JSON.stringify(expected))throw Error("Incorrect overview counts: "+labels+" expected "+expected);
+                        }
+                    };
+                    if(visible.some(d=>d.hidden||d.monitored===false))throw Error("Hidden or excluded device in Overview");
+                    check(old);
+                    const changed=next.devices.find(d=>card.selected(d)&&d.status==="critical");
+                    if(!changed)throw Error("Expected visible critical fixture");
+                    const group=[...card.shadowRoot.querySelectorAll(".group[data-group-name]")].find(g=>g.dataset.groupName===(changed[card.group]||"Unknown / unassigned"));
+                    group.open=false;
+                    changed.status="low";card.data=next;
+                    if(!card.patchRows(old,next))throw Error("Expected selective Overview update");
+                    check(next);
+                    if(group.open)throw Error("Collapsed group reopened");
+                }""")
                 nav.select_option("manager")
                 page.locator(".view-manager .group-counts").first.wait_for()
                 assert nav.input_value()=="manager"

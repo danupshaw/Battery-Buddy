@@ -143,3 +143,9 @@ Do not deliberately disable safety-critical devices for testing.
 - Verify dropdown-only navigation, current-page label, Appearance controls, palette retention and non-admin page restrictions.
 - Collapse Device Manager groups and verify total/low/critical labels; change a battery status and verify counts update without a full redraw. Counts reflect current filters.
 - Run both browser engines and populated migration from 1.3.1. Verify Marketplace and live phone separately.
+
+## 1.3.3 acceptance
+
+- Verify right-aligned version in the global header and footer spacing on mobile, without clipping the title.
+- Verify Overview group summaries match visible filtered devices, excluding hidden and unmonitored devices; verify selective refresh updates collapsed groups without reopening them.
+- Repeat Device Manager, navigation, theme and populated upgrade regression checks in Chromium and WebKit.

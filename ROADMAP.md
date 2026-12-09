@@ -97,6 +97,10 @@ The owner combined all previously planned 1.0.2 through 1.5.0 features into 1.1.
 - Full-width, shallow status buttons; single labeled Navigate to dropdown; rename Settings to Appearance and remove excess heading spacing.
 - Show total, low and critical counts in Device Manager group headers; update counts during selective refreshes.
 
+## 1.3.3 — Final layout refinements before development pause
+- Show the version beside the integration title and add breathing room above version footers.
+- Extend total/low/critical group summaries to Overview, respecting visibility and filters and updating during selective refresh.
+
 ## Remaining validation and future work
 - Future appearance editor: independently customize individual colors of selected light and dark palettes (backgrounds, surfaces, accent, text and borders), with live preview, contrast safeguards and reset to the original palette. Preserve existing built-in palettes; not included in 1.3.2.
 - Verify live migration, real reporting, non-admin permissions, notification behavior, backup/restore, forecasting and performance on phones/tablets/desktop.
