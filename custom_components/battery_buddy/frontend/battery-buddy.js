@@ -1,5 +1,5 @@
-/* Battery Buddy 1.3.3 — local Home Assistant sidebar panel */
-const VERSION = "1.3.3";
+/* Battery Buddy 1.3.4 — local Home Assistant sidebar panel */
+const VERSION = "1.3.4";
 // Battery Buddy palettes are scoped to this panel; never modify HA's global theme.
 const THEMES=Object.freeze({
   coastal:{name:"Coastal Slate",light:["#F2F7F9","#E2EEF3","#FFFFFF","#087C9E","#183141","#B7CCD7"],dark:["#101B24","#1C303E","#263F4E","#66D4EB","#E9F3F8","#385464"]},
@@ -210,6 +210,9 @@ class BatteryBuddyCard extends HTMLElement {
     for(const d of this.data.devices)tally[this.selectionValue(d)]++;
     if(count)count.textContent=tally.visible+" shown · "+tally.hidden+" hidden · "+tally.excluded+" not monitored · "+this.selectionDraft.size+" unsaved changes";
     if(save)save.disabled=this.busy||!this.selectionDraft.size;
+    const discard=this.shadowRoot.querySelector(".selection-discard"),bulk=this.shadowRoot.querySelector(".selection-bulk");
+    if(discard)discard.disabled=this.busy||!this.selectionDraft.size;
+    if(bulk)bulk.disabled=this.busy||!this.selectionRows().length;
   }
   renderSelectionRows(){
     const list=this.shadowRoot.querySelector(".selection-list");if(!list)return;
@@ -240,9 +243,17 @@ class BatteryBuddyCard extends HTMLElement {
     root.append(el("p","muted","Choose whether each device is shown on Overview, hidden but still monitored, or not monitored. All new devices are shown by default. Devices move to their saved section after you save. Exclusion never disables a Home Assistant entity or deletes history."));
     const tools=el("div","controls"),search=input(this.selectionQuery,"search");search.placeholder="Search names, rooms or entity IDs";search.addEventListener("input",()=>{this.selectionQuery=search.value;this.renderSelectionRows();});
     tools.append(field("Search",search),field("Group / sort by",select([["category","Device type"],["area","Room / area"],["zone","Floor / zone"],["none","Name A–Z"]],this.selectionGroup,v=>{this.selectionGroup=v;this.savePreferences();this.renderSelectionRows();})),field("Show",select([["all","All discovered"],...SELECTION_STATES],this.selectionFilter,v=>{this.selectionFilter=v;this.renderSelectionRows();})));
-    const actions=el("div","actions");
-    const bulk=value=>{if(this.busy)return;for(const d of this.selectionRows())this.setSelected(d,value);this.renderSelectionRows();};
-    actions.append(button("Show all matching",()=>bulk("visible")),button("Hide all matching",()=>bulk("hidden")),button("Exclude all matching",()=>bulk("excluded")),button("Discard changes",()=>{if(this.busy)return;this.selectionDraft.clear();this.renderSelectionRows();}),button("Save selection",()=>this.saveSelection(),"selection-save"));
+    const actions=el("div","selection-actions");
+    const bulk=select([["","Choose an action…"],["visible","Show all matching"],["hidden","Hide all matching"],["excluded","Exclude all matching"]],"",value=>{
+      if(!value||this.busy)return;
+      for(const d of this.selectionRows())this.setSelected(d,value);
+      bulk.value="";
+      this.renderSelectionRows();
+    });
+    bulk.className="selection-bulk";
+    const commit=el("div","selection-commit");
+    commit.append(button("Discard changes",()=>{if(this.busy)return;this.selectionDraft.clear();this.renderSelectionRows();},"selection-discard"),button("Save selection",()=>this.saveSelection(),"selection-save"));
+    actions.append(field("Bulk actions for matching devices",bulk),el("p","muted selection-action-help","Bulk actions prepare changes for matching devices. Nothing is saved until you select Save selection."),commit);
     root.append(tools,el("p","selection-count"),actions,el("div","selection-list"));this.renderSelectionRows();
   }
   setFilter(value){
@@ -705,7 +716,7 @@ class BatteryBuddyCard extends HTMLElement {
       .monitor-state[data-status=hidden],.monitor-state option[data-status=hidden]{--monitor-color:var(--warning-color,#c78b12)}
       .monitor-state[data-status=excluded],.monitor-state option[data-status=excluded]{--monitor-color:var(--error-color,#dc4444)}
       .selection-row .monitor-state{color:var(--monitor-color);border-color:var(--monitor-color);font-weight:600;background:color-mix(in srgb,var(--monitor-color) 8%,var(--card-background-color,var(--ha-card-background)))}
-      .monitor-state option{color:var(--monitor-color);background:var(--card-background-color,var(--ha-card-background))}.selection-row>span:empty{display:none}.selection-count{margin:8px 0}.selection-save:disabled{opacity:.45;cursor:default}
+      .monitor-state option{color:var(--monitor-color);background:var(--card-background-color,var(--ha-card-background))}.selection-row>span:empty{display:none}.selection-count{margin:8px 0}.selection-save:disabled,.selection-discard:disabled,.selection-bulk:disabled{opacity:.5;cursor:default}.selection-actions{display:grid;gap:8px;margin:10px 0 16px;padding:10px;border:1px solid var(--bb-line);border-radius:10px;background:var(--bb-section)}.selection-actions .field{min-width:0}.selection-bulk{width:100%;box-sizing:border-box}.selection-action-help{margin:0;font-size:.8rem;line-height:1.35}.selection-commit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.selection-commit button{min-width:0;min-height:40px;white-space:normal;overflow-wrap:anywhere}.selection-commit .selection-save:not(:disabled){background:var(--primary-color);color:var(--bb-palette-base,var(--card-background-color));border-color:var(--primary-color)}
       .catalog-reading .reading{max-width:none}.catalog-reading .level{font-size:.9rem}
       .group,.settings{border:1px solid var(--divider-color);border-radius:12px;padding:12px;min-width:0}.settings{margin:12px 0}
       .device{padding:10px 0;border-bottom:1px solid var(--divider-color);--meter:var(--success-color,#299764)}.device:last-child{border:0}.device.compact{padding:2px 0}.device.compact.critical{padding:2px 5px;margin:2px 0}

@@ -95,6 +95,42 @@ def verify_browser_startup(source, snapshot):
                     if(!counts.includes(devices.filter(d=>d.status==="low").length+" low")||
                        !counts.includes(devices.filter(d=>d.status==="critical").length+" critical")) throw Error("Stale group counts");
                 }""")
+                nav.select_option("selection")
+                bulk=page.get_by_label("Bulk actions for matching devices",exact=True)
+                bulk.wait_for()
+                save=page.get_by_role("button",name="Save selection",exact=True)
+                discard=page.get_by_role("button",name="Discard changes",exact=True)
+                assert save.is_disabled() and discard.is_disabled()
+                assert bulk.input_value()==""
+                # Verify a deliberate two-column action row on narrow phones and desktop.
+                for width in (320,390,1024):
+                    page.set_viewport_size({"width":width,"height":844})
+                    bounds=page.locator(".selection-commit").evaluate("""el=>{
+                        const [a,b]=[...el.children].map(x=>x.getBoundingClientRect()),r=el.getBoundingClientRect();
+                        return {topGap:Math.abs(a.top-b.top),left:a.left,right:b.right,width:r.width,span:b.right-a.left};
+                    }""")
+                    assert bounds["topGap"]<1 and abs(bounds["width"]-bounds["span"])<2, bounds
+                page.set_viewport_size({"width":390,"height":844})
+                search=page.get_by_label("Search",exact=True)
+                search.fill("zz-no-matching-devices-zz")
+                assert bulk.is_disabled()
+                search.fill("")
+                assert bulk.is_enabled()
+                # Verify that bulk actions only stage changes, and discard restores the prior state.
+                for action in ("excluded","hidden","visible"):
+                    bulk.select_option(action)
+                    assert bulk.input_value()==""
+                    page.evaluate("""action=>{
+                        const card=testPanel.cards.get("selection");
+                        for(const d of card.selectionRows()){
+                            if(card.selectionValue(d)!==action)throw Error("Bulk draft not applied");
+                        }
+                        if(!card.selectionDraft.size)throw Error("Expected pending changes");
+                    }""",action)
+                    assert save.is_enabled() and discard.is_enabled()
+                    discard.click()
+                    assert save.is_disabled() and discard.is_disabled()
+                    assert "0 unsaved changes" in page.locator(".selection-count").inner_text()
                 nav.select_option("settings")
                 assert nav.input_value()=="settings"
                 assert nav.locator("option:checked").inner_text()=="Appearance"

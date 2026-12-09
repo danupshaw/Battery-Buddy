@@ -19,7 +19,7 @@ from .analytics import dt, decode_observation, estimate, metadata_from_notes
 from .monitor import scan_replacements, bind_reports, flush_telemetry, diagnostics
 
 DOMAIN = "battery_buddy"
-VERSION = "1.3.3"
+VERSION = "1.3.4"
 PANEL_PATH = "battery-buddy"
 STATIC_URL = f"/battery_buddy_static/{VERSION}/battery-buddy.js"
 DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168,

@@ -149,3 +149,9 @@ Do not deliberately disable safety-critical devices for testing.
 - Verify right-aligned version in the global header and footer spacing on mobile, without clipping the title.
 - Verify Overview group summaries match visible filtered devices, excluding hidden and unmonitored devices; verify selective refresh updates collapsed groups without reopening them.
 - Repeat Device Manager, navigation, theme and populated upgrade regression checks in Chromium and WebKit.
+
+## 1.3.4 acceptance
+
+- Verify bulk dropdown and fixed two-column save/discard row at 320, 390 and 1024 pixel widths in Chromium and WebKit.
+- Verify all three bulk actions stage only matching devices; no matches disables the dropdown, and discard restores the prior selection. Preserve existing save confirmation for priority devices.
+- Repeat header, footer, group counts, theme and populated upgrade checks.
