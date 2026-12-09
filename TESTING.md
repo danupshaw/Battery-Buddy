@@ -131,3 +131,8 @@ Do not deliberately disable safety-critical devices for testing.
 - At phone/tablet/desktop widths, verify consistent spacing when groups are expanded and collapsed, narrower status buttons, all nested selection and catalog sections, and both swipe and Views dropdown navigation (including non-admin restrictions).
 - Test all eight palette variants, independent choices, default Sand & Midnight, HA effective light/dark switching, primary override and fallback, persistence and reset. Ensure theme CSS is scoped to Battery Buddy and red/amber/green status semantics remain intact.
 - Confirm version 1.3.0 and matching README/Settings update notes; verify actual installed version and visual acceptance separately.
+
+## 1.3.1 startup regression
+
+- Real Chromium and WebKit must construct the panel with document.createElement, render a populated Overview, open Settings, change themes and return to Overview without an uncaught error.
+- Upgrade populated 1.3.0 data in place and verify history and settings. Confirm Marketplace and actual iPhone display separately.

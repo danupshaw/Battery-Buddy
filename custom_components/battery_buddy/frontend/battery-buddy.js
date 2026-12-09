@@ -1,5 +1,5 @@
-/* Battery Buddy 1.3.0 — local Home Assistant sidebar panel */
-const VERSION = "1.3.0";
+/* Battery Buddy 1.3.1 — local Home Assistant sidebar panel */
+const VERSION = "1.3.1";
 // Battery Buddy palettes are scoped to this panel; never modify HA's global theme.
 const THEMES=Object.freeze({
   coastal:{name:"Coastal Slate",light:["#F2F7F9","#E2EEF3","#FFFFFF","#087C9E","#183141","#B7CCD7"],dark:["#101B24","#1C303E","#263F4E","#66D4EB","#E9F3F8","#385464"]},
@@ -780,13 +780,14 @@ class BatteryBuddyPanel extends HTMLElement {
     this.tabs=el("nav","tabs");this.tabs.setAttribute("aria-label","Battery Buddy views");
     const nav=el("div","nav-shell"),jump=el("div","jump-wrap");this.jump=el("select");this.jump.setAttribute("aria-label","Jump to view");const placeholder=el("option","","Views ▾");placeholder.value="";this.jump.append(placeholder);this.jump.addEventListener("change",()=>{if(this.jump.value)this.switchMode(this.jump.value);this.jump.value="";});jump.append(this.jump);nav.append(this.tabs,jump);
     this.main=el("main");root.append(style,top,nav,this.main);
-    this.cards=new Map();this.themePrefs=normalizeTheme();this.themeKey=null;this.applyTheme();
+    this.cards=new Map();this.themePrefs=normalizeTheme();this.themeKey=null;
     for(const [mode,label] of [["overview","Overview"],["manager","Device Manager"],["maintenance","Maintenance"],["selection","Device Selection"],["analytics","Analytics"],["diagnostics","Diagnostics"],["settings","Settings"],["guide","User Guide"]]){
       const b=button(label,()=>this.switchMode(mode));
       b.dataset.mode=mode;this.tabs.append(b);const option=el("option","",label);option.value=mode;this.jump.append(option);
     }
     this.switchMode("overview");
   }
+  connectedCallback(){this.loadTheme();this.applyTheme();}
   themeStorageKey(){return this._hass?.user?.id?"battery-buddy:appearance:"+this._hass.user.id:null;}
   loadTheme(){const key=this.themeStorageKey();if(!key||key===this.themeKey)return;this.themeKey=key;try{this.themePrefs=normalizeTheme(JSON.parse(localStorage.getItem(key)||"{}"));}catch(_e){this.themePrefs=normalizeTheme();}}
   setThemePreferences(value){this.themePrefs=normalizeTheme(value);const key=this.themeStorageKey();if(key)try{localStorage.setItem(key,JSON.stringify(this.themePrefs));}catch(_e){}this.applyTheme();}

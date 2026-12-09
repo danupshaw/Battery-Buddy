@@ -13,7 +13,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,8 @@ jobs:
       - name: Test populated in-place HA Core migration
         run: |
           python3 -m venv /tmp/bb-migration-venv
-          /tmp/bb-migration-venv/bin/pip install --quiet requests websocket-client
+          /tmp/bb-migration-venv/bin/pip install --quiet requests websocket-client playwright
+          /tmp/bb-migration-venv/bin/python -m playwright install --with-deps chromium webkit
           /tmp/bb-migration-venv/bin/python scripts/test_ha_upgrade.py
   publish-release:
     needs: validate

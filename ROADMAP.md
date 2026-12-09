@@ -90,6 +90,9 @@ The owner combined all previously planned 1.0.2 through 1.5.0 features into 1.1.
 - Add Settings appearance engine: four independently selectable light and dark palettes, Sand & Midnight defaults, HA-follow or primary override, live previews and per-account/browser persistence.
 - Validate populated upgrade from 1.2.0 and publish regular numbered release; verify Marketplace and live visual acceptance separately.
 
+## 1.3.1 — Dashboard startup hotfix
+- Defer host styling until after custom element construction; add real Chromium and WebKit browser startup and theme controls to release validation.
+
 ## Remaining validation and future work
 - Verify live migration, real reporting, non-admin permissions, notification behavior, backup/restore, forecasting and performance on phones/tablets/desktop.
 - More device models and integrations as verified; tune forecasts against observed data rather than assumed precision.

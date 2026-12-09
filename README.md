@@ -6,7 +6,16 @@
 
 Battery Buddy brings your battery-powered devices together in one place. See which batteries need attention, find the right replacement cells, and keep track of the devices that matter to you — without maintaining lists of entities or editing dashboard YAML.
 
-**Current version: 1.3.0 · Personal appearance and smarter scheduling**
+**Current version: 1.3.1 · Dashboard startup fix**
+
+## Battery Buddy 1.3.1 — Dashboard startup fix
+
+Restart Home Assistant Core after installing this update, then reopen Battery Buddy.
+
+- Fixes a blank dashboard after updating to 1.3.0.
+- All four light and dark themes, appearance settings, and configurable monitoring intervals remain available.
+- Existing battery settings and history remain intact; no reinstallation or reset is needed.
+
 
 ## Battery Buddy 1.3.0 — Personal appearance and smarter scheduling
 
