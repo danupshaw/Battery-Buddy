@@ -81,6 +81,14 @@ The owner combined all previously planned 1.0.2 through 1.5.0 features into 1.1.
 - Preserve monitoring logic, five-minute reconciliation, stored data and original fox artwork.
 - Regular numbered release, matching reader-friendly Settings update summary and populated upgrade validation.
 
+## 1.2.1 — Monitoring interval and layout follow-up (development draft)
+
+- Set full reconciliation to 24 hours by default; accept 1–8760 whole hours, with immediate rescheduling and no Core restart. Keep targeted event monitoring active. Rebuild discovery on registry changes and persist event history independently of full scans.
+- Show the current interval and last successful full check in Diagnostics. Time-based stale checks, scheduled digests and reminders without fresh reports are evaluated on full reconciliation.
+- Add spacing between expanded and collapsed mobile groups, compact the battery status tiles, and allow status summaries, selection status/category groups and the maintenance catalog to collapse.
+- Keep swipe navigation, with a persistent Views dropdown as an obvious alternative.
+- Await owner approval of paired light/dark color palettes; do not change palette, bump the shipped version or request a release before that approval.
+
 ## Remaining validation and future work
 - Verify live migration, real reporting, non-admin permissions, notification behavior, backup/restore, forecasting and performance on phones/tablets/desktop.
 - More device models and integrations as verified; tune forecasts against observed data rather than assumed precision.

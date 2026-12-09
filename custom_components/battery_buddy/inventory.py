@@ -18,7 +18,7 @@ class Inventory:
         self.generation=0
 
     def ensure(self):
-        if not self.dirty and monotonic()-self.built<1800:
+        if not self.dirty:
             self.hits+=1
             return
         start=monotonic()

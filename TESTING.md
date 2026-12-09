@@ -123,3 +123,10 @@ Do not deliberately disable safety-critical devices for testing.
 - [ ] Check visual contrast and controls in light and dark themes on phone/tablet/desktop. Verify original fox artwork.
 - [ ] Verify actual Marketplace release and Settings → Updates summary; install, restart and compare Marketplace, dashboard and backend version 1.2.0. No prerelease toggle required.
 - [ ] Confirm targeted monitoring and five-minute reconciliation remain operational.
+
+## 1.2.1 draft acceptance (not released)
+
+- Verify default 24 hours on a populated upgrade; change to 1, 12, 156 and 168 hours without restart, reject fractional/zero values, and confirm old timer cancellation. Check live event processing, registry discovery and telemetry persistence independently of full reconciliation.
+- Confirm targeted notifications never clear unrelated alerts and time-based reminders/digests are evaluated at full reconciliation; verify status and last-check display.
+- At phone/tablet/desktop widths, verify consistent spacing when groups are expanded and collapsed, narrower status buttons, all nested selection and catalog sections, and both swipe and Views dropdown navigation (including non-admin restrictions).
+- Await palette approval before running a release workflow, update documentation and version together, then validate migration and Marketplace release notes.

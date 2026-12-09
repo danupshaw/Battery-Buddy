@@ -20,7 +20,8 @@ def diagnostics(runtime):
     return {**runtime["metrics"], "devices":len(index.batteries), "cache_hits":index.hits,
         "index_rebuilds":index.rebuilds,"index_ms":index.last_ms,
         "history_points":sum(len(x) for x in telemetry["history"].values()),
-        "storage_bytes":runtime.get("storage_bytes",0), "monitoring":"event-driven + reconciliation"}
+        "storage_bytes":runtime.get("storage_bytes",0), "monitoring":"event-driven + reconciliation",
+        "reconcile_hours":runtime["data"]["defaults"]["reconcile_hours"]}
 
 async def flush_telemetry(runtime):
     if not runtime["dirty"]:
@@ -31,7 +32,7 @@ async def flush_telemetry(runtime):
     runtime["storage_bytes"]=len(json.dumps(telemetry,separators=(",",":")).encode())
     runtime["dirty"]=False
 
-def update_notifications(hass,runtime,rows,observed):
+def update_notifications(hass,runtime,rows,observed,full=True):
     config=runtime["data"]["defaults"]
     sent=runtime["telemetry"]["alerts"]
     active=set()
@@ -55,6 +56,8 @@ def update_notifications(hass,runtime,rows,observed):
             hass.bus.async_fire("battery_buddy_alert",{"device_id":key,"entity_id":row["entity_id"],"reason":reason,"level":row["level"],"priority":row["priority"]})
             sent[key]={"reason":reason,"at":observed.isoformat()}
             runtime["dirty"]=True
+    if not full:
+        return
     for key in set(sent)-active:
         persistent_notification.async_dismiss(hass,"battery_buddy_"+key)
         sent.pop(key,None)
@@ -70,6 +73,17 @@ def update_notifications(hass,runtime,rows,observed):
         persistent_notification.async_dismiss(hass,"battery_buddy_summary")
         runtime["telemetry"]["last_digest"]=None
         runtime["dirty"]=True
+
+def schedule_flush(hass,runtime):
+    """Coalesce event-driven storage writes independently of the full scan."""
+    if runtime.get("flush_stop") or not runtime["dirty"]:
+        return
+    async def save(_now):
+        runtime["flush_stop"]=None
+        async with runtime["lock"]:
+            if runtime["active"]:
+                await flush_telemetry(runtime)
+    runtime["flush_stop"]=async_call_later(hass,60,save)
 
 async def scan_replacements(hass,only=None):
     try:
@@ -169,6 +183,10 @@ async def _scan_replacements(hass,only=None):
                 runtime["dirty"]=True
             update_notifications(hass,runtime,rows,observed)
             await flush_telemetry(runtime)
+            runtime["metrics"]["last_reconciliation"]=observed.isoformat()
+        else:
+            update_notifications(hass,runtime,rows,observed,full=False)
+            schedule_flush(hass,runtime)
         runtime["metrics"]["scans"]+=1
         runtime["metrics"]["last_monitor_ms"]=round((monotonic()-start)*1000,2)
 

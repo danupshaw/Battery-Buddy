@@ -31,3 +31,11 @@ assert(source.includes('this.foldSection(section,"group:"+this.group+":"+name,tr
 const foldCard=new sandbox.Card();foldCard.mode="overview";foldCard._hass={user:{id:"fold-test"}};foldCard.foldState.set("group:category:Climate",false);foldCard.savePreferences();
 const foldReload=new sandbox.Card();foldReload.mode="overview";foldReload._hass=foldCard._hass;foldReload.loadPreferences();assert.equal(foldReload.foldState.get("group:category:Climate"),false);
 console.log("Responsive layout and disclosure preference checks passed");
+
+assert(source.includes('field("Full check interval (hours)",interval)'));
+assert(source.includes('this.foldSection(box,"maintenance-catalog",true)'));
+assert(source.includes('this.foldSection(section,"selection-status:"+status,true)'));
+assert(source.includes('row-gap:10px!important'));
+assert(source.includes('aria-label","Jump to view"'));
+assert(source.includes('repeat(3,minmax(0,94px))'));
+console.log("1.2.1 draft layout and interval controls present");

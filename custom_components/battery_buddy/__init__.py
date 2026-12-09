@@ -11,7 +11,7 @@ from homeassistant.core import callback
 from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.helpers import area_registry, device_registry, entity_registry, floor_registry
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_time_interval, async_call_later
 from .model import classify, category, percentage, BATTERY_LIBRARY, SAFETY
 from .replacement import eligible
 from .inventory import Inventory
@@ -25,7 +25,7 @@ STATIC_URL = f"/battery_buddy_static/{VERSION}/battery-buddy.js"
 DEFAULTS = {"low": 25, "critical": 10, "stale_hours": 168,
     "notify_critical": False, "notify_low": False, "notify_stale": False,
     "notify_hours": 72, "priority_hours": 24, "digest_hours": 0,
-    "allow_viewers": False, "battery_notes": True,
+    "allow_viewers": False, "battery_notes": True, "reconcile_hours": 24,
     "stale_mqtt": 0, "stale_zha": 0, "stale_zwave_js": 0, "stale_hue": 0, "stale_mobile_app": 0}
 UNAVAILABLE = {"unknown", "unavailable"}
 
@@ -178,8 +178,23 @@ DEFAULT_PATCH = vol.Schema({
     **{vol.Optional(k):bool for k in ("notify_critical","notify_low","notify_stale","allow_viewers","battery_notes")},
     **{vol.Optional(k):vol.All(int,vol.Range(min=1,max=8760)) for k in ("notify_hours","priority_hours")},
     vol.Optional("digest_hours"):vol.All(int,vol.Range(min=0,max=8760)),
+    vol.Optional("reconcile_hours"):vol.All(int,vol.Range(min=1,max=8760)),
     **{vol.Optional("stale_"+k):vol.All(int,vol.Range(min=0,max=8760)) for k in ("mqtt","zha","zwave_js","hue","mobile_app")},
 })
+
+def schedule_reconciliation(hass):
+    """Replace the existing timer; saving settings does not accumulate listeners."""
+    runtime = hass.data[DOMAIN]
+    if runtime["stop_scan"]:
+        runtime["stop_scan"]()
+        runtime["stop_scan"] = None
+    if not runtime["active"]:
+        return
+    async def scan(_time):
+        runtime["inventory"].dirty=True
+        await scan_replacements(hass)
+    hours = runtime["data"]["defaults"]["reconcile_hours"]
+    runtime["stop_scan"] = async_track_time_interval(hass, scan, timedelta(hours=hours), cancel_on_shutdown=True)
 
 async def async_setup(hass, config):
     store = Store(hass, 1, DOMAIN)
@@ -283,9 +298,12 @@ async def async_setup(hass, config):
                 for c in updated["devices"].values()):
                 connection.send_error(msg["id"], "invalid_threshold", "Critical threshold must not exceed low threshold, including device overrides.")
                 return
+            old_interval = data["defaults"]["reconcile_hours"]
             await store.async_save(updated)
             data.clear()
             data.update(updated)
+            if old_interval != data["defaults"]["reconcile_hours"]:
+                schedule_reconciliation(hass)
             if key and (set(msg["patch"]) & {"category", "battery_type", "quantity"} or "dismiss_estimate" in msg):
                 hass.data[DOMAIN]["observations"].pop(key, None)
                 hass.data[DOMAIN]["dirty"]=True
@@ -365,6 +383,18 @@ async def async_setup_entry(hass, entry):
     @callback
     def invalidate(_event):
         runtime["inventory"].dirty=True
+        if runtime.get("registry_refresh"):
+            return
+        async def refresh_index(_now):
+            runtime["registry_refresh"]=None
+            async with runtime["lock"]:
+                if not runtime["active"]:
+                    return
+                index=runtime["inventory"]
+                index.ensure()
+                if runtime.get("listener_generation")!=index.generation:
+                    bind_reports(hass)
+        runtime["registry_refresh"]=async_call_later(hass,2,refresh_index)
     @callback
     def new_entity(event):
         state=event.data.get("new_state")
@@ -378,10 +408,7 @@ async def async_setup_entry(hass, entry):
             await flush_telemetry(runtime)
     runtime["registry_stops"].append(hass.bus.async_listen_once("homeassistant_stop",shutdown))
 
-    async def scan(_time):
-        await scan_replacements(hass)
-
-    runtime["stop_scan"] = async_track_time_interval(hass, scan, timedelta(minutes=5), cancel_on_shutdown=True)
+    schedule_reconciliation(hass)
     return True
 
 async def async_unload_entry(hass, entry):
@@ -399,6 +426,10 @@ async def async_unload_entry(hass, entry):
         runtime["debounce"]()
         runtime["debounce"]=None
     runtime["queue"].clear()
+    for pending in ("flush_stop","registry_refresh"):
+        if runtime.get(pending):
+            runtime[pending]()
+            runtime[pending]=None
     async with runtime["lock"]:
         await flush_telemetry(runtime)
     frontend.async_remove_panel(hass, PANEL_PATH)
