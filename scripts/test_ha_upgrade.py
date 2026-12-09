@@ -13,7 +13,7 @@ import websocket
 
 BASE="http://127.0.0.1:18123"
 IMAGE="ghcr.io/home-assistant/home-assistant:2026.11.0"
-OLD="99c4282b70f412f70b56904080dce104be4a905b"
+OLD="04efbd2759e62fac302d4cf08a5f97eba46cfe0a"
 NAME="battery-buddy-migration"
 CONFIG=Path(tempfile.mkdtemp(prefix="bb-migration-"))
 ROOT=Path(__file__).resolve().parents[1]
@@ -82,7 +82,7 @@ def by_id(snapshot):
 
 def main():
     global TOKEN
-    print("Creating isolated HA Core 2026.11.0 test, starting Battery Buddy 1.0.1",flush=True)
+    print("Creating isolated HA Core 2026.11.0 test, starting Battery Buddy 1.1.1",flush=True)
     (CONFIG/"configuration.yaml").write_text("default_config:\nlogger:\n  default: warning\n")
     archive=subprocess.check_output(["git","archive",OLD,str(COMPONENT)],cwd=ROOT)
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
@@ -98,21 +98,31 @@ def main():
         flow=request("/api/config/config_entries/flow/"+flow["flow_id"],{},TOKEN)
     assert flow["type"]=="create_entry",flow.get("type")
     states()
-    snapshot("1.0.1")
+    snapshot("1.1.1")
     ws_call("battery_buddy/save",device=IDS[0],patch={"battery_type":"CR2450","quantity":1,"favorite":True,"priority":True},replace=True,defaults={"low":30,"critical":9,"stale_hours":96})
     ws_call("battery_buddy/selection",changes={IDS[1]:"hidden",IDS[2]:"excluded"})
-    before=snapshot("1.0.1")
+    before=snapshot("1.1.1")
     original=by_id(before)
     assert all(x in original for x in IDS)
     assert len(original[IDS[0]]["replacement_history"])==1
     assert original[IDS[1]]["hidden"] and not original[IDS[2]]["monitored"]
-    print("Populated old instance: catalog, thresholds, favorite, priority, hidden/excluded, legacy replacement history.",flush=True)
+    print("Populated old instance: catalog, thresholds, favorite, priority, hidden/excluded, replacement history.",flush=True)
+    time.sleep(65)
+    states(7)
+    for _ in range(30):
+        before_history=ws_call("battery_buddy/history",device=IDS[0])
+        if before_history and before_history[-1]["last"]==7: break
+        time.sleep(2)
+    else: raise AssertionError("Old installation failed to record history")
+    print("Populated existing telemetry before upgrade.",flush=True)
     stop()
     command("sudo","rm","-rf","--",str(CONFIG/COMPONENT))
     shutil.copytree(ROOT/COMPONENT,CONFIG/COMPONENT)
     start()
     states()
-    after=snapshot("1.1.1")
+    after=snapshot("1.2.0")
+    old_samples=ws_call("battery_buddy/history",device=IDS[0])
+    assert all(any(x["last_at"]==p["last_at"] and x["last"]==p["last"] for x in old_samples) for p in before_history), "Existing telemetry lost"
     updated=by_id(after)
     for eid in IDS:
         for key in ("id","entity_id","battery_type","quantity","favorite","priority","hidden","monitored","replacement_history"):
@@ -121,27 +131,27 @@ def main():
         assert before["defaults"][key]==after["defaults"][key]
     assert not after["defaults"]["allow_viewers"] and not after["defaults"]["notify_critical"] and not after["defaults"]["notify_low"] and not after["defaults"]["notify_stale"]
     assert after["defaults"]["digest_hours"]==0
-    asset=requests.get(BASE+"/battery_buddy_static/1.1.1/battery-buddy.js",headers={"Authorization":"Bearer "+TOKEN},timeout=20)
+    asset=requests.get(BASE+"/battery_buddy_static/1.2.0/battery-buddy.js",headers={"Authorization":"Bearer "+TOKEN},timeout=20)
     asset.raise_for_status()
-    assert 'const VERSION = "1.1.1";' in asset.text
+    assert 'const VERSION = "1.2.0";' in asset.text
     assert "data:image/png;base64," in asset.text
-    print("PASS: in-place 1.0.1 → 1.1.1 migration, identical old device settings/history and matching frontend; alerts/viewers disabled.",flush=True)
+    print("PASS: in-place 1.1.1 → 1.2.0 migration, identical old device settings/history and matching frontend; alerts/viewers disabled.",flush=True)
     # Test the actual event-driven listener after the documented startup grace.
     time.sleep(65)
-    states(7)
+    states(6)
     for _ in range(30):
         history=ws_call("battery_buddy/history",device=IDS[0])
-        if history and history[-1]["last"]==7: break
+        if history and history[-1]["last"]==6: break
         time.sleep(2)
     else: raise AssertionError("No fresh event-driven history sample")
-    assert by_id(snapshot("1.1.1"))[IDS[0]]["replacement_history"]==original[IDS[0]]["replacement_history"]
+    assert by_id(snapshot("1.2.0"))[IDS[0]]["replacement_history"]==original[IDS[0]]["replacement_history"]
     print("PASS: new history recorded under the same device identity while old replacement history remains.",flush=True)
     stop()
     start()
-    states(7)
-    snapshot("1.1.1")
+    states(6)
+    snapshot("1.2.0")
     history=ws_call("battery_buddy/history",device=IDS[0])
-    assert history and history[-1]["last"]==7
+    assert history and history[-1]["last"]==6
     print("PASS: telemetry persisted across a second real Core restart.",flush=True)
 
 try:

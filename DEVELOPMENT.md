@@ -10,8 +10,8 @@
 ## Release procedure
 
 1. Create a release branch based on main. Update manifest/backend/frontend/README versions and release notes. Set .github/release-request.json to the exact version (no v prefix).
-2. Run tests locally where possible. Push the completed release request, which runs one deliberate validation workflow. It must pass Python tests, JS checks and release consistency. The release workflow runs a disposable real HA Core populated-upgrade test before publishing a test prerelease. Promote to stable only after actual Marketplace migration and live acceptance are recorded. If main changed concurrently, stop for reconciliation.
-3. After the populated upgrade test, publish an exact-version test prerelease from the tested commit. Verify Marketplace recognition and actual upgrade before stable promotion; keep main unchanged until acceptance. Do not claim live acceptance until actually tested. Keep old releases available for rollback.
+2. Run tests locally where possible. Push the completed release request, which runs one deliberate validation workflow. It must pass Python tests, JS checks and release consistency. The release workflow runs a disposable real HA Core populated-upgrade test before publishing a regular release. Use prerelease distribution only with the owner's explicit agreement. Record live Marketplace acceptance separately. If main changed concurrently, stop for reconciliation.
+3. After the populated upgrade test passes, publish the exact tested commit as a regular numbered release and advance main. Verify Marketplace recognition and actual upgrade; record any pending live checks honestly. Do not claim live acceptance until actually tested. Keep old releases available for rollback.
 4. The workflow is intentionally not triggered by routine commits or scheduled jobs; it may generate one normal GitHub workflow notification per requested release.
 
 ## Common Home Assistant performance standards

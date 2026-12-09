@@ -74,6 +74,13 @@ The owner combined all previously planned 1.0.2 through 1.5.0 features into 1.1.
 - Decode structured Home Assistant WebSocket errors and avoid displaying cached battery readings as current after a failed snapshot.
 - Verify numbered prerelease selection and the installed app version; keep stable publication gated on live Marketplace acceptance.
 
+## 1.2.0 — Responsive layout and visual refinement
+- Single-row horizontally scrollable navigation; more compact display and action controls.
+- Theme-aware section and card surfaces; retain aqua accent and red/amber battery warnings.
+- Balanced Maintenance metrics and persistent collapsible device groups, settings, history, longevity and analytics sections.
+- Preserve monitoring logic, five-minute reconciliation, stored data and original fox artwork.
+- Regular numbered release, matching reader-friendly Settings update summary and populated upgrade validation.
+
 ## Remaining validation and future work
 - Verify live migration, real reporting, non-admin permissions, notification behavior, backup/restore, forecasting and performance on phones/tablets/desktop.
 - More device models and integrations as verified; tune forecasts against observed data rather than assumed precision.

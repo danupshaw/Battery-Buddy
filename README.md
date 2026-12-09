@@ -6,7 +6,18 @@
 
 Battery Buddy brings your battery-powered devices together in one place. See which batteries need attention, find the right replacement cells, and keep track of the devices that matter to you — without maintaining lists of entities or editing dashboard YAML.
 
-**Current version: 1.1.1 · Mobile editor and connection-message fixes**
+**Current version: 1.2.0 · Layout and visual refinement**
+
+## Battery Buddy 1.2.0 — Layout and visual refinement
+
+Back up Home Assistant before updating and restart Core after installation.
+
+- Swipe through a single compact navigation row on phones instead of wrapped tabs.
+- Enjoy smaller display controls, less visual clutter and clearer foreground/background contrast in light and dark themes.
+- Maintenance uses a balanced two-by-two summary on phones.
+- Expand or collapse device groups, settings, Maintenance summaries, history, longevity and analytics sections; your browser remembers your choices.
+- Existing monitoring, analytics, diagnostics and saved settings remain in place. Event-driven monitoring still runs alongside a five-minute reconciliation check.
+
 
 <!-- ha-marketplace:exclude-start -->
 [Open Battery Buddy in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=danupshaw&repository=Battery-Buddy&category=integration)
@@ -119,7 +130,7 @@ The detected date is an estimate, not proof of a physical replacement. If an est
 - **Battery intelligence:** use verified model data or optional local Battery Notes metadata, with manual assignments taking precedence. Device last-seen timestamps are preferred when available; observed battery-report cadence is advisory. Configure integration-specific stale intervals in Device Manager. Per-device overrides take precedence.
 - **Notifications:** opt in to low, critical, unresponsive warnings and periodic maintenance summaries. Priority devices may use a shorter repeat interval. Device Manager offers snooze by time or battery percentage; battery snoozes do not suppress unresponsive warnings. Home Assistant persistent notifications and the local `battery_buddy_alert` event are provided. No external notification service is assumed.
 - **Display and performance:** grouping, sort, filter and Normal/Compact preferences are stored per HA account in each browser. Reset in Overview. Cached inventory, targeted report events, periodic reconciliation, visibility-aware refresh and selective rendering reduce unnecessary processing. Diagnostics shows measured local processing times and cache/storage counters.
-- **Release versions:** Marketplace uses the published GitHub release tag; the tag, manifest, API and frontend must match. See [DEVELOPMENT.md](DEVELOPMENT.md) for the release procedure. If upgrading from a commit-based install, refresh Marketplace information and check the offered release. Test releases require the repository's **Pre-release** switch. Refresh repository information before selecting the version. Back up before updating; no manual deletion of data is needed.
+- **Release versions:** Marketplace uses the published GitHub release tag; the tag, manifest, API and frontend must match. See [DEVELOPMENT.md](DEVELOPMENT.md) for the release procedure. If upgrading from a commit-based install, refresh Marketplace information and check the offered release. Regular releases require no Pre-release switch. Refresh repository information if necessary. Back up before updating; no manual deletion of data is needed.
 
 ## Project resources
 

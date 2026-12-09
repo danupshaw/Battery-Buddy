@@ -114,3 +114,12 @@ Do not deliberately disable safety-critical devices for testing.
 - [ ] On an iPhone, open a device editor near the bottom of Device Manager, close it, open another, and verify scroll position remains near the selected device. Repeat in Maintenance, including saving and canceling.
 - [ ] Simulate structured WebSocket errors and verify actionable message/code instead of [object Object]. A failed snapshot must not present cached readings as current.
 - [ ] Enable Pre-release for Battery Buddy, refresh repository information, install the exact numbered test release, restart Core, and compare Marketplace, guide and backend versions. Confirm settings and history remain intact.
+
+## 1.2.0 acceptance
+
+- [ ] Upgrade a populated 1.1.1 installation; preserve existing device selections, catalog, thresholds, favorites, replacement events and already collected discharge history.
+- [ ] At phone widths, navigation scrolls in one row and all tabs are reachable; Normal/Compact and Reset remain compact; Maintenance metrics form a balanced 2×2 grid.
+- [ ] Collapse and reopen groups, settings, history and analytics; verify collapse state persists across refresh and browser reload. Check that editing still opens in place, and collapsed groups do not lose data.
+- [ ] Check visual contrast and controls in light and dark themes on phone/tablet/desktop. Verify original fox artwork.
+- [ ] Verify actual Marketplace release and Settings → Updates summary; install, restart and compare Marketplace, dashboard and backend version 1.2.0. No prerelease toggle required.
+- [ ] Confirm targeted monitoring and five-minute reconciliation remain operational.

@@ -1,6 +1,6 @@
 {
-  "version": "1.1.1",
+  "version": "1.2.0",
   "phase": "isolated-upgrade-test",
-  "previous_ref": "99c4282b70f412f70b56904080dce104be4a905b",
-  "publish": "prerelease_after_pass"
+  "previous_ref": "04efbd2759e62fac302d4cf08a5f97eba46cfe0a",
+  "publish": "regular_after_pass"
 }

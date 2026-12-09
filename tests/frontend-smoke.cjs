@@ -24,3 +24,10 @@ assert.equal(sandbox.wsError("Disconnected").text,"Disconnected");
 assert.equal(sandbox.wsError(new Error("Connection lost")).text,"Connection lost");
 assert(!sandbox.wsError({}).text.includes("[object Object]"));
 console.log("Structured WebSocket error regression checks passed");
+
+assert(source.includes("overflow-x:auto;overscroll-behavior-inline:contain"));
+assert(source.includes(".maintenance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}"));
+assert(source.includes('this.foldSection(section,"group:"+this.group+":"+name,true)'));
+const foldCard=new sandbox.Card();foldCard.mode="overview";foldCard._hass={user:{id:"fold-test"}};foldCard.foldState.set("group:category:Climate",false);foldCard.savePreferences();
+const foldReload=new sandbox.Card();foldReload.mode="overview";foldReload._hass=foldCard._hass;foldReload.loadPreferences();assert.equal(foldReload.foldState.get("group:category:Climate"),false);
+console.log("Responsive layout and disclosure preference checks passed");
