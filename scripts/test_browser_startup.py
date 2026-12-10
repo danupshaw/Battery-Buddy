@@ -9,7 +9,7 @@ def verify_browser_startup(source, snapshot):
                 page=browser.new_page(viewport={"width":390,"height":844})
                 errors=[]
                 page.on("pageerror",lambda error: errors.append(str(error)))
-                page.route("http://battery-buddy.test/",lambda route:route.fulfill(content_type="text/html",body="<html><body></body></html>"))
+                page.route("http://battery-buddy.test/",lambda route:route.fulfill(content_type="text/html",body="<html style=\"height:100%\"><body style=\"height:100%;margin:0\"></body></html>"))
                 page.goto("http://battery-buddy.test/")
                 page.add_script_tag(content=source)
                 page.evaluate("""snapshot => {
@@ -68,6 +68,52 @@ def verify_browser_startup(source, snapshot):
                     check(next);
                     if(group.open)throw Error("Collapsed group reopened");
                 }""")
+                # Verify warning-only readings without implying a battery percentage.
+                page.evaluate("""() => {
+                    const card=testPanel.cards.get("overview");
+                    for(const display of ["normal","compact"]){
+                        card.display=display;card.renderList();
+                        for(const [id,text,cls] of [
+                            ["binary_sensor.bb_warning_ok","OK","binary-ok"],
+                            ["binary_sensor.bb_warning_low","Low battery","binary-warning"],
+                            ["binary_sensor.bb_warning_missing","Unknown","binary-unknown"]
+                        ]){
+                            const row=[...card.shadowRoot.querySelectorAll("article")].find(r=>r.dataset.deviceId===id);
+                            const reading=row?.querySelector(".reading");
+                            if(!reading||!reading.classList.contains(cls)||reading.querySelector(".level").textContent!==text)
+                                throw Error("Incorrect binary indicator "+id+" in "+display);
+                            if(reading.textContent.includes("%")||row.querySelector(".bar"))throw Error("Invented percentage");
+                            if(cls==="binary-ok"&&!reading.querySelector("svg path"))throw Error("Missing check mark");
+                        }
+                    }
+                    card.display="normal";card.renderList();
+                }""")
+                # Test shared scrolling layout in each page with enough content to scroll.
+                top_button=page.get_by_role("button",name="Back to top",exact=True)
+                for width in (390,1024):
+                    page.set_viewport_size({"width":width,"height":600})
+                    for mode in ("overview","manager","maintenance","selection","analytics","diagnostics","settings","guide"):
+                        nav.select_option(mode)
+                        page.evaluate("""() => {
+                            const panel=testPanel, spacer=document.createElement("div");
+                            spacer.id="test-scroll-spacer";spacer.style.height="1200px";
+                            panel.main.append(spacer);
+                            panel.scroller.scrollTop=400;
+                            panel.onPanelScroll();
+                        }""")
+                        assert not top_button.is_visible()
+                        top_button.wait_for(state="visible")
+                        geometry=page.evaluate("""() => {
+                            const panel=testPanel,nav=panel.shadowRoot.querySelector(".nav-shell").getBoundingClientRect(),pane=panel.scroller.getBoundingClientRect(),dock=panel.dock.getBoundingClientRect(),arrow=panel.topButton.getBoundingClientRect();
+                            return {scroll:panel.scroller.scrollTop,navBottom:nav.bottom,paneTop:pane.top,paneBottom:pane.bottom,dockTop:dock.top,arrowTop:arrow.top};
+                        }""")
+                        assert geometry["scroll"]>=100 and geometry["navBottom"]<=geometry["paneTop"]+1, geometry
+                        assert geometry["paneBottom"]<=geometry["dockTop"]+1 and geometry["arrowTop"]>=geometry["paneBottom"]-1, geometry
+                        top_button.click()
+                        page.wait_for_function("testPanel.scroller.scrollTop===0")
+                        assert not top_button.is_visible()
+                        page.evaluate('testPanel.main.querySelector("#test-scroll-spacer")?.remove()')
+                page.set_viewport_size({"width":390,"height":844})
                 nav.select_option("manager")
                 page.locator(".view-manager .group-counts").first.wait_for()
                 assert nav.input_value()=="manager"
@@ -187,7 +233,37 @@ def verify_browser_startup(source, snapshot):
                     discard.click()
                     assert save.is_disabled() and discard.is_disabled()
                     assert "0 unsaved changes" in page.locator(".selection-count").inner_text()
+                # Float the same save action after the primary save button passes above the scrolling pane.
+                page.set_viewport_size({"width":390,"height":500})
+                bulk.select_option("hidden")
+                floating=page.get_by_role("button",name="Save selection (floating)",exact=True)
+                assert not floating.is_visible()
+                page.evaluate("""() => {
+                    const panel=testPanel,card=panel.cards.get("selection"),save=card.shadowRoot.querySelector(".selection-save");
+                    const spacer=document.createElement("div");spacer.id="test-selection-spacer";spacer.style.height="900px";panel.main.append(spacer);
+                    panel.scroller.scrollTop+=save.getBoundingClientRect().bottom-panel.scroller.getBoundingClientRect().top+25;
+                }""")
+                floating.wait_for(state="visible")
+                assert floating.is_enabled()
+                assert "Save selection (" in floating.inner_text()
+                page.evaluate("""() => {
+                    const card=testPanel.cards.get("selection");
+                    window.floatingSaved=null;
+                    const original=card._hass;
+                    card._hass={...original,callWS:async payload=>{
+                        if(payload.type==="battery_buddy/selection"){window.floatingSaved=payload;return card.data;}
+                        return original.callWS(payload);
+                    }};
+                }""")
+                floating.click()
+                page.wait_for_function("window.floatingSaved!==null")
+                assert page.evaluate("Object.keys(floatingSaved.changes).length>0")
+                assert page.evaluate("testPanel.cards.get('selection').selectionDraft.size===0")
+                assert not floating.is_enabled() or not floating.is_visible()
+                page.evaluate("""() => {const p=testPanel;p.main.querySelector("#test-selection-spacer")?.remove();p.scroller.scrollTop=0;}""")
+                page.set_viewport_size({"width":390,"height":844})
                 nav.select_option("settings")
+                assert not floating.is_visible()
                 assert nav.input_value()=="settings"
                 assert nav.locator("option:checked").inner_text()=="Appearance"
                 page.locator(".appearance-settings").wait_for()

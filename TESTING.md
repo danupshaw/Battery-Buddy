@@ -160,3 +160,8 @@ Do not deliberately disable safety-critical devices for testing.
 
 - Verify existing category/battery options, saved override selection, Automatic clearing, custom entry, blank rejection and duplicate-name reuse in the real browser editor.
 - Verify Maintenance exposes the same shared controls. Repeat populated upgrade and existing responsive, theme, and selection tests in both browser engines.
+
+## 1.3.6 acceptance
+
+- Exercise warning-only off/on/unavailable readings from a real HA snapshot, plus stale/missing/invalid presentation checks and unchanged numeric readings.
+- In both browser engines at mobile and desktop widths, confirm pinned navigation, bottom controls outside the scroll pane, scroll-idle arrow, return to top and floating selection save using the existing save handler. Repeat populated upgrade and prior regression tests.

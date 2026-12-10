@@ -107,6 +107,10 @@ The owner combined all previously planned 1.0.2 through 1.5.0 features into 1.1.
 ## 1.3.5 — Easier device overrides
 - Shared category and battery-type dropdowns with Automatic, existing discovered values, and Add new; match newly typed values case-insensitively with normalized whitespace. Keep existing saved labels unchanged.
 
+## 1.3.6 — Binary battery clarity and persistent navigation
+- Green check/OK for current warning-only battery sensors; explicit low and unknown states without invented percentages.
+- Pinned title and navigation, floating selection save after the main control scrolls away, and back-to-top arrow when scrolling stops. Dedicated bottom control area avoids covering content.
+
 ## Remaining validation and future work
 - Future appearance editor: independently customize individual colors of selected light and dark palettes (backgrounds, surfaces, accent, text and borders), with live preview, contrast safeguards and reset to the original palette. Preserve existing built-in palettes; not included in 1.3.2.
 - Verify live migration, real reporting, non-admin permissions, notification behavior, backup/restore, forecasting and performance on phones/tablets/desktop.

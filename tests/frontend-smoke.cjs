@@ -67,3 +67,14 @@ panel._hass.themes.darkMode=true;panel.applyTheme();assert.equal(css.get("--bb-p
 const other=Object.create(sandbox.Panel.prototype);other._hass=panel._hass;other.loadTheme();assert.equal(other.themePrefs.light,"forest");assert.equal(other.themePrefs.dark,"indigo");
 other._hass={user:{id:"different"}};other.loadTheme();assert.equal(other.themePrefs.light,"sand");
 console.log("All eight theme variants, independent choices, HA switching, override, storage and fallback checks passed");
+
+vm.runInContext("this.binaryIndicator=binaryIndicator;this.stateText=stateText",sandbox);
+const warningOnly={level:null,status:"no warning",warning:false};
+assert.equal(sandbox.stateText(warningOnly),"OK");
+assert.equal(sandbox.stateText({...warningOnly,stale:true}),"Unknown");
+assert.equal(sandbox.stateText({...warningOnly,offline:true}),"Unknown");
+assert.equal(sandbox.stateText({...warningOnly,missing:true}),"Unknown");
+assert.equal(sandbox.stateText({...warningOnly,invalid:true}),"Unknown");
+assert.equal(sandbox.stateText({...warningOnly,status:"critical",warning:true}),"Low battery");
+assert.equal(sandbox.stateText({level:85,status:"normal"}),"85%");
+console.log("Binary battery indicator checks passed");
