@@ -9,8 +9,9 @@ def verify_browser_startup(source, snapshot):
                 page=browser.new_page(viewport={"width":390,"height":844})
                 errors=[]
                 page.on("pageerror",lambda error: errors.append(str(error)))
-                page.route("http://battery-buddy.test/",lambda route:route.fulfill(content_type="text/html",body="""<html style="height:100%"><body style="height:100%;margin:0"><div id="ha-scroll-host" style="height:100%;overflow:auto;--safe-area-inset-top:17px;--safe-area-inset-bottom:11px"><ha-panel-custom style="display:block;box-sizing:border-box;padding-top:17px;padding-bottom:11px"></ha-panel-custom></div></body></html>"""))
+                page.route("http://battery-buddy.test/",lambda route:route.fulfill(content_type="text/html",body="""<!doctype html><html style="height:100%"><body style="height:100%;margin:0"><div id="ha-scroll-host" style="height:100%;overflow:auto;--safe-area-inset-top:17px;--safe-area-inset-bottom:11px"><ha-panel-custom style="display:block;box-sizing:border-box;padding-top:17px;padding-bottom:11px"></ha-panel-custom></div></body></html>"""))
                 page.goto("http://battery-buddy.test/")
+                assert page.evaluate("document.compatMode")=="CSS1Compat"
                 page.add_script_tag(content=source)
                 page.evaluate("""snapshot => {
                     const panel=document.createElement("battery-buddy-panel");
