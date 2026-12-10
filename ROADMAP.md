@@ -111,6 +111,9 @@ The owner combined all previously planned 1.0.2 through 1.5.0 features into 1.1.
 - Green check/OK for current warning-only battery sensors; explicit low and unknown states without invented percentages.
 - Pinned title and navigation, floating selection save after the main control scrolls away, and back-to-top arrow when scrolling stops. Dedicated bottom control area avoids covering content.
 
+## 1.3.7 — Scrolling hotfix
+- Bound the internal layout to the viewport instead of relying on the custom-element host's flex/percentage-height ancestry. Test real wheel gestures over content and fixed navigation with an auto-height HA-style wrapper.
+
 ## Remaining validation and future work
 - Future appearance editor: independently customize individual colors of selected light and dark palettes (backgrounds, surfaces, accent, text and borders), with live preview, contrast safeguards and reset to the original palette. Preserve existing built-in palettes; not included in 1.3.2.
 - Verify live migration, real reporting, non-admin permissions, notification behavior, backup/restore, forecasting and performance on phones/tablets/desktop.

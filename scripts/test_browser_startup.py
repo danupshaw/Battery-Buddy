@@ -9,14 +9,14 @@ def verify_browser_startup(source, snapshot):
                 page=browser.new_page(viewport={"width":390,"height":844})
                 errors=[]
                 page.on("pageerror",lambda error: errors.append(str(error)))
-                page.route("http://battery-buddy.test/",lambda route:route.fulfill(content_type="text/html",body="<html style=\"height:100%\"><body style=\"height:100%;margin:0\"></body></html>"))
+                page.route("http://battery-buddy.test/",lambda route:route.fulfill(content_type="text/html",body="""<html style="height:100%"><body style="height:100%;margin:0"><div id="ha-scroll-host" style="height:100%;overflow:auto;--safe-area-inset-top:17px;--safe-area-inset-bottom:11px"><ha-panel-custom style="display:block;box-sizing:border-box;padding-top:17px;padding-bottom:11px"></ha-panel-custom></div></body></html>"""))
                 page.goto("http://battery-buddy.test/")
                 page.add_script_tag(content=source)
                 page.evaluate("""snapshot => {
                     const panel=document.createElement("battery-buddy-panel");
                     if (!(panel instanceof customElements.get("battery-buddy-panel"))) throw Error("Panel construction failed");
                     if (panel.attributes.length) throw Error("Constructor mutated host attributes");
-                    document.body.append(panel);
+                    document.querySelector("ha-panel-custom").append(panel);
                     window.testPanel=panel;
                     window.testHass={user:{id:"test-user",is_admin:true},themes:{darkMode:false},callWS:async ()=>snapshot};
                     panel.hass=window.testHass;
@@ -88,31 +88,57 @@ def verify_browser_startup(source, snapshot):
                     }
                     card.display="normal";card.renderList();
                 }""")
-                # Test shared scrolling layout in each page with enough content to scroll.
+                # Reproduce HA's auto-height custom-panel wrapper with real wheel input.
                 top_button=page.get_by_role("button",name="Back to top",exact=True)
                 for width in (390,1024):
                     page.set_viewport_size({"width":width,"height":600})
                     for mode in ("overview","manager","maintenance","selection","analytics","diagnostics","settings","guide"):
                         nav.select_option(mode)
-                        page.evaluate("""() => {
-                            const panel=testPanel, spacer=document.createElement("div");
+                        page.locator("battery-buddy-panel-content ha-card").wait_for()
+                        target=page.evaluate("""mode => {
+                            const p=testPanel,card=p.cards.get(mode);
+                            const spacer=document.createElement("div");
                             spacer.id="test-scroll-spacer";spacer.style.height="1200px";
-                            panel.main.append(spacer);
-                            panel.scroller.scrollTop=400;
-                            panel.onPanelScroll();
-                        }""")
-                        assert not top_button.is_visible()
+                            p.main.append(spacer);
+                            p.scroller.scrollTop=0;
+                            const target=[...card.shadowRoot.querySelectorAll("article.device, .selection-row, .catalog-device")].find(el=>el.getClientRects().length);
+                            if(target){
+                                const tr=target.getBoundingClientRect(),pr=p.scroller.getBoundingClientRect();
+                                p.scroller.scrollTop=Math.max(0,tr.top-pr.top-40);
+                            }
+                            const pane=p.scroller.getBoundingClientRect(),nav=p.shadowRoot.querySelector(".nav-shell").getBoundingClientRect();
+                            const r=target?.getBoundingClientRect();
+                            const x=r?Math.min(r.left+30,pane.right-30):pane.left+30;
+                            const y=r?Math.max(pane.top+5,Math.min(r.top+15,pane.bottom-15)):pane.top+Math.min(100,pane.height/2);
+                            return {x,y,initial:p.scroller.scrollTop,navTop:nav.top,navBottom:nav.bottom,outer:document.querySelector("#ha-scroll-host").scrollTop,body:document.scrollingElement.scrollTop};
+                        }""",mode)
+                        assert target["outer"]==0 and target["body"]==0,target
+                        page.mouse.move(target["x"],target["y"])
+                        page.mouse.wheel(0,360)
+                        page.wait_for_function("initial=>testPanel.scroller.scrollTop>initial+100",arg=target["initial"])
+                        # Wheel again while the cursor remains over the scrolling content.
+                        first=page.evaluate("testPanel.scroller.scrollTop")
+                        page.mouse.wheel(0,220)
+                        page.wait_for_function("initial=>testPanel.scroller.scrollTop>initial+80",arg=first)
                         top_button.wait_for(state="visible")
                         geometry=page.evaluate("""() => {
                             const panel=testPanel,nav=panel.shadowRoot.querySelector(".nav-shell").getBoundingClientRect(),pane=panel.scroller.getBoundingClientRect(),dock=panel.dock.getBoundingClientRect(),arrow=panel.topButton.getBoundingClientRect();
-                            return {scroll:panel.scroller.scrollTop,navBottom:nav.bottom,paneTop:pane.top,paneBottom:pane.bottom,dockTop:dock.top,arrowTop:arrow.top};
+                            return {scroll:panel.scroller.scrollTop,navTop:nav.top,navBottom:nav.bottom,paneTop:pane.top,paneBottom:pane.bottom,dockTop:dock.top,dockBottom:dock.bottom,arrowTop:arrow.top,viewport:window.innerHeight,outer:document.querySelector("#ha-scroll-host").scrollTop,body:document.scrollingElement.scrollTop};
                         }""")
-                        assert geometry["scroll"]>=100 and geometry["navBottom"]<=geometry["paneTop"]+1, geometry
-                        assert geometry["paneBottom"]<=geometry["dockTop"]+1 and geometry["arrowTop"]>=geometry["paneBottom"]-1, geometry
+                        assert abs(geometry["navTop"]-target["navTop"])<1 and abs(geometry["navBottom"]-target["navBottom"])<1,geometry
+                        assert geometry["navBottom"]<=geometry["paneTop"]+1 and geometry["paneBottom"]<=geometry["dockTop"]+1,geometry
+                        assert geometry["arrowTop"]>=geometry["paneBottom"]-1 and geometry["dockBottom"]<=geometry["viewport"]+1,geometry
+                        assert geometry["outer"]==0 and geometry["body"]==0,geometry
+                        # Native wheel scrolling upward is also supported.
+                        before=page.evaluate("testPanel.scroller.scrollTop")
+                        page.mouse.wheel(0,-140)
+                        page.wait_for_function("before=>testPanel.scroller.scrollTop<before-40",arg=before)
+                        top_button.wait_for(state="visible")
                         top_button.click()
                         page.wait_for_function("testPanel.scroller.scrollTop===0")
-                        assert not top_button.is_visible()
+                        top_button.wait_for(state="hidden")
                         page.evaluate('testPanel.main.querySelector("#test-scroll-spacer")?.remove()')
+                print(f"PASS: {engine} native wheel scrolling over content, fixed navigation and bottom controls in an auto-height HA-style wrapper",flush=True)
                 page.set_viewport_size({"width":390,"height":844})
                 nav.select_option("manager")
                 page.locator(".view-manager .group-counts").first.wait_for()

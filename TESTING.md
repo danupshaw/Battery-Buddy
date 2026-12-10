@@ -165,3 +165,8 @@ Do not deliberately disable safety-critical devices for testing.
 
 - Exercise warning-only off/on/unavailable readings from a real HA snapshot, plus stale/missing/invalid presentation checks and unchanged numeric readings.
 - In both browser engines at mobile and desktop widths, confirm pinned navigation, bottom controls outside the scroll pane, scroll-idle arrow, return to top and floating selection save using the existing save handler. Repeat populated upgrade and prior regression tests.
+
+## 1.3.7 acceptance
+
+- Test native wheel scrolling over page content (not only programmatic scroll) in Chromium and WebKit inside an auto-height HA-style wrapper with safe-area padding. Assert fixed header, stationary outer document, and accessible bottom controls at phone and desktop widths on every page.
+- Confirm the floating selection Save and previous battery state behavior, and upgrade populated 1.3.6 data. Actual trackpad, touchscreen and the user's live HA shell still require visual acceptance.
